@@ -542,6 +542,28 @@ export class MessageStore {
     })();
   }
 
+  purgeBefore(cutoff: number): { removed: number; mediaPaths: string[] } {
+    const run = this.db.transaction((before: number) => {
+      const media = this.db
+        .prepare("SELECT media_path FROM messages WHERE timestamp < ? AND media_path IS NOT NULL")
+        .all(before) as Array<{ media_path: string }>;
+      const removed = this.db.prepare("DELETE FROM messages WHERE timestamp < ?").run(before).changes;
+      this.db
+        .prepare("UPDATE chats SET last_message_body = NULL WHERE last_message_at < ?")
+        .run(before);
+      return { removed, mediaPaths: media.map((row) => row.media_path) };
+    });
+    return run(cutoff);
+  }
+
+  clear(): void {
+    this.db.transaction(() => {
+      for (const table of ["messages", "chats", "contacts", "lid_mappings"]) {
+        this.db.prepare(`DELETE FROM ${table}`).run();
+      }
+    })();
+  }
+
   close(): void {
     try {
       this.db.close();

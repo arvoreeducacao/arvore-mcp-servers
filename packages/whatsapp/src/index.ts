@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { stopRunningDaemon } from "./daemon.js";
 import { runStdioProxy } from "./proxy.js";
 import { WhatsAppMcpServer } from "./server.js";
+import { TrustedIdentity } from "./trusted-identity.js";
 
 const HTTP_TRANSPORT_NAMES = ["http", "streamable-http", "streamable_http"];
 const transportEnv = (process.env.MCP_TRANSPORT || "stdio").trim().toLowerCase();
@@ -94,6 +95,9 @@ async function startServer(): Promise<void> {
     process.exit(1);
   }
 
+  const trustedIdentity = readTrustedIdentity();
+  const retentionDays = readRetentionDays();
+
   const publicUrl = process.env.MCP_PUBLIC_URL?.trim() || undefined;
 
   if (publicUrl && !isAbsoluteHttpUrl(publicUrl)) {
@@ -112,6 +116,8 @@ async function startServer(): Promise<void> {
       signingKey,
       publicUrl,
       allowedRedirectHosts,
+      trustedIdentity,
+      retentionDays,
       googleSignIn:
         signInClientId && signInClientSecret
           ? {
@@ -128,6 +134,49 @@ async function startServer(): Promise<void> {
     process.stderr.write(`[whatsapp-mcp] failed to start: ${error}\n`);
     process.exit(1);
   }
+}
+
+function readTrustedIdentity(): TrustedIdentity | undefined {
+  const issuer = process.env.MCP_TRUSTED_ISSUER?.trim() || "";
+  const jwksUrl = process.env.MCP_TRUSTED_JWKS_URL?.trim() || "";
+  const audience = process.env.MCP_TRUSTED_AUDIENCE?.trim() || "";
+  const allowedDomains = (process.env.MCP_TRUSTED_EMAIL_DOMAINS || "")
+    .split(",")
+    .map((domain) => domain.trim().toLowerCase().replace(/^@/, ""))
+    .filter(Boolean);
+  const given = [issuer, jwksUrl, audience, allowedDomains.join(",")].filter(Boolean).length;
+
+  if (given === 0) return undefined;
+
+  if (given < 4) {
+    process.stderr.write(
+      "Error: MCP_TRUSTED_ISSUER, MCP_TRUSTED_JWKS_URL, MCP_TRUSTED_AUDIENCE and MCP_TRUSTED_EMAIL_DOMAINS must be set together.\n"
+    );
+    process.exit(1);
+  }
+
+  if (transport !== "http") {
+    process.stderr.write("Error: the MCP_TRUSTED_* variables only apply to the http transport.\n");
+    process.exit(1);
+  }
+
+  if (!isAbsoluteHttpUrl(jwksUrl)) {
+    process.stderr.write(`Error: MCP_TRUSTED_JWKS_URL must be an absolute http(s) URL, got "${jwksUrl}".\n`);
+    process.exit(1);
+  }
+
+  return new TrustedIdentity({ issuer, jwksUrl, audience, allowedDomains });
+}
+
+function readRetentionDays(): number | undefined {
+  const value = process.env.WHATSAPP_RETENTION_DAYS?.trim();
+  if (!value) return undefined;
+  const days = Number(value);
+  if (!Number.isInteger(days) || days < 1) {
+    process.stderr.write(`Error: WHATSAPP_RETENTION_DAYS must be a whole number of days, got "${value}".\n`);
+    process.exit(1);
+  }
+  return days;
 }
 
 function parsePort(value: string | undefined, fallback: number): number {

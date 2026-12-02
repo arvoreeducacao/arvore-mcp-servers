@@ -29,6 +29,10 @@ export class SessionManager {
     return client;
   }
 
+  all(): WhatsAppClient[] {
+    return [...this.clients.values()];
+  }
+
   list(): SessionSummary[] {
     return [...this.clients.entries()].map(([key, client]) => ({
       key,
