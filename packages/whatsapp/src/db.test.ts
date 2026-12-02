@@ -26,6 +26,39 @@ function message(overrides: Partial<StoredMessage>): StoredMessage {
   };
 }
 
+describe("MessageStore retention", () => {
+  let root: string;
+  let store: MessageStore;
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "whatsapp-mcp-retention-"));
+    store = new MessageStore(root);
+  });
+
+  afterEach(() => {
+    store.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it("removes messages older than the cutoff and returns their media", () => {
+    store.saveMessage(message({ id: "old", timestamp: 100, mediaPath: "/data/media/old.jpg", mediaType: "image" }));
+    store.saveMessage(message({ id: "new", timestamp: 300 }));
+
+    const purged = store.purgeBefore(200);
+
+    expect(purged).toEqual({ removed: 1, mediaPaths: ["/data/media/old.jpg"] });
+    expect(store.findMessage("old")).toBeNull();
+    expect(store.findMessage("new")).not.toBeNull();
+  });
+
+  it("clears every message, chat and contact", () => {
+    store.saveMessage(message({ id: "m1" }));
+    store.clear();
+    expect(store.findMessage("m1")).toBeNull();
+    expect(store.listChats({ limit: 10, offset: 0 })).toEqual([]);
+  });
+});
+
 describe("MessageStore", () => {
   let root: string;
   let store: MessageStore;

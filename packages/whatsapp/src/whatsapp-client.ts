@@ -196,6 +196,25 @@ export class WhatsAppClient {
     this.clearAuthDir();
   }
 
+  wipeStoredData(): void {
+    this.store.clear();
+    rmSync(join(this.root, "media"), { recursive: true, force: true });
+  }
+
+  purgeMessagesBefore(cutoff: number): number {
+    const { removed, mediaPaths } = this.store.purgeBefore(cutoff);
+    const mediaDir = join(this.root, "media");
+    for (const path of mediaPaths) {
+      if (!path.startsWith(`${mediaDir}/`)) continue;
+      try {
+        rmSync(path, { force: true });
+      } catch (error) {
+        process.stderr.write(`[whatsapp-mcp] could not remove expired media ${path}: ${error}\n`);
+      }
+    }
+    return removed;
+  }
+
   private clearAuthDir(): void {
     const dir = getAuthDir(this.root);
     if (!existsSync(dir)) return;

@@ -34,7 +34,7 @@ The agent can also call `qr_code` to retrieve the pairing QR in `ascii`, `png` (
 | `status` | Report current connection state (`connecting`, `qr`, `open`, `close`), phone number, and QR availability. |
 | `qr_code` | Fetch the pairing QR as an inline image (default), `ascii`, `data_url`, or `raw`. |
 | `disconnect` | Close the socket without losing auth state. You can reconnect later without scanning QR. |
-| `logout` | Wipe local auth state. Requires `confirm: true`. The phone-side session must also be unlinked separately to fully revoke access. |
+| `logout` | Wipe local auth state; in the http transport, also the stored messages and downloaded media of that session. Requires `confirm: true`. The phone-side session must also be unlinked separately to fully revoke access. |
 | `list_chats` | Chats and groups by recent activity, with name, preview and unread count. Filter by name, unread or groups. |
 | `get_messages` | History of one chat, oldest first, paginated by `beforeTimestamp`. |
 | `search_messages` | Messages across chats filtered by text (accent and case insensitive), chat, sender, direction and date, with optional surrounding context. |
@@ -80,6 +80,7 @@ On stdio, the process your agent starts is a thin pipe. The first session spawns
 | `WHATSAPP_MCP_DATA_DIR` | `~/.arvore-mcp/whatsapp` | Folder for auth state, SQLite DB, and QR PNG. |
 | `WHATSAPP_LOG_LEVEL` | `warn` | Pino log level for Baileys (`trace`, `debug`, `info`, `warn`, `error`). |
 | `WHATSAPP_SYNC_FULL_HISTORY` | `false` | `true` asks the phone for the full history on pairing instead of the recent one. Slow and heavy on big accounts. |
+| `WHATSAPP_RETENTION_DAYS` | off | Whole number of days. Every hour the server deletes stored messages older than this, their downloaded media and the chat previews of that age. |
 | `MCP_TRANSPORT` | `stdio` | Set to `http` to serve the streamable-http transport instead. |
 
 ## Multi-user mode (http)
@@ -105,6 +106,27 @@ personal ones. Requests authenticated by the raw token (`Authorization: Bearer <
 no identity and land in that same shared session.
 
 State lives on disk, so the data directory has to survive restarts.
+
+### Trusted identity
+
+When a platform already knows who the person is and signs a token for each call (an ES256 JWT with `iss`, `aud`, `sub`, `email` and `email_verified`), the server can trust it instead of running its own sign-in. Each verified email gets its own WhatsApp session, as with Google sign-in. Set all four variables together; they apply to the http transport only.
+
+| Env var | Description |
+|---------|-------------|
+| `MCP_TRUSTED_ISSUER` | Expected `iss` of the token. |
+| `MCP_TRUSTED_JWKS_URL` | Where the public keys of the issuer are (EC P-256). Cached for 10 minutes. |
+| `MCP_TRUSTED_AUDIENCE` | Expected `aud`. Use a value only this server accepts. |
+| `MCP_TRUSTED_EMAIL_DOMAINS` | Comma-separated email domains allowed to connect. |
+
+The server refuses a token with another issuer, audience or domain, an unverified email, a bad signature or an expired date, and logs only the reason. A refused token falls back to the other checks, so OAuth and `MCP_AUTH_TOKEN` keep working.
+
+### Pairing card
+
+The `connect` tool points at the MCP App `ui://whatsapp/pair`. Clients that render MCP Apps show it in the conversation: the card asks the server for the QR every few seconds, swaps it when WhatsApp rotates it, and shows the linked number once the phone scans it. When the code expires, a button asks for a new one. The card speaks English or Portuguese, following the locale of the client, and reaches nothing outside the client.
+
+Clients without MCP Apps keep using `qr_code` and the `qrUrl` pairing page.
+
+MCP sessions that stay idle for 10 minutes are closed, so callers that open a new session for every call do not pile up.
 
 ## Security
 

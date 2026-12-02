@@ -38,8 +38,14 @@ import { isOggOpus, toVoiceNote } from "./audio.js";
 import { daemonSocketPath, listenAsDaemon, type DaemonInfo } from "./daemon.js";
 import { expandBrMobileVariants, normalizePhone, toJid } from "./jid.js";
 import { WhatsAppClient } from "./whatsapp-client.js";
+import { looksLikeJwt, TrustedIdentity, TrustedIdentityRefused } from "./trusted-identity.js";
+import { PAIR_APP_MIME_TYPE, PAIR_APP_URI, pairAppHtml } from "./pair-app.js";
 
 const QR_LINK_TTL_MS = 15 * 60 * 1000;
+const TRANSPORT_IDLE_MS = 10 * 60 * 1000;
+const TRANSPORT_SWEEP_MS = 60 * 1000;
+const RETENTION_SWEEP_MS = 60 * 60 * 1000;
+const SECONDS_PER_DAY = 24 * 60 * 60;
 const SERVICE_SESSION_KEY = "service";
 
 type ToolResponse = {
@@ -79,6 +85,8 @@ export interface WhatsAppMcpServerOptions {
   publicUrl?: string;
   googleSignIn?: GoogleSignInConfig;
   allowedRedirectHosts?: string[];
+  trustedIdentity?: TrustedIdentity;
+  retentionDays?: number;
 }
 
 export class WhatsAppMcpServer {
@@ -89,7 +97,11 @@ export class WhatsAppMcpServer {
   private readonly publicUrl: string;
   private httpServer: HttpServer | null = null;
   private daemon: { info: DaemonInfo; close: () => void } | null = null;
-  private transports = new Map<string, { transport: StreamableHTTPServerTransport; sessionKey: string }>();
+  private transports = new Map<
+    string,
+    { transport: StreamableHTTPServerTransport; sessionKey: string; lastSeen: number }
+  >();
+  private timers: Array<ReturnType<typeof setInterval>> = [];
 
   constructor(options: WhatsAppMcpServerOptions) {
     this.options = options;
@@ -137,9 +149,22 @@ export class WhatsAppMcpServer {
     const server = new McpServer(
       {
         name: "whatsapp-mcp-server",
-        version: "0.3.0",
+        version: "0.4.0",
       },
       { instructions: SERVER_INSTRUCTIONS, maxToolInputElements: 10_000 }
+    );
+
+    server.registerResource(
+      "pairing-card",
+      PAIR_APP_URI,
+      {
+        title: "WhatsApp pairing card",
+        description: "Shows the pairing QR code, refreshes it until the phone links, then shows the linked number.",
+        mimeType: PAIR_APP_MIME_TYPE,
+      },
+      async () => ({
+        contents: [{ uri: PAIR_APP_URI, mimeType: PAIR_APP_MIME_TYPE, text: pairAppHtml() }],
+      })
     );
 
     server.registerTool(
@@ -149,9 +174,11 @@ export class WhatsAppMcpServer {
         description:
           "Start a WhatsApp session for the authenticated user. If no auth state exists, returns a pairing QR code." +
           pairingHint +
-          " Set waitForOpen=true to block until connection is open.",
+          " Set waitForOpen=true to block until connection is open." +
+          " Clients that render MCP Apps show a pairing card that refreshes the QR by itself.",
         inputSchema: ConnectParamsSchema.shape,
         annotations: LOCAL_STATE,
+        _meta: { ui: { resourceUri: PAIR_APP_URI } },
       },
       async (params) => {
         const args = ConnectParamsSchema.parse(params);
@@ -260,13 +287,17 @@ export class WhatsAppMcpServer {
       "logout",
       {
         title: "Logout WhatsApp",
-        description: "Log out and wipe local auth state. Requires re-pairing on next connect.",
+        description:
+          this.options.transport === "http"
+            ? "Log out and wipe the auth state, the stored messages and the downloaded media of this session. Requires re-pairing on next connect."
+            : "Log out and wipe local auth state. Requires re-pairing on next connect.",
         inputSchema: LogoutParamsSchema.shape,
         annotations: { ...LOCAL_STATE, destructiveHint: true },
       },
       async (params) => {
         LogoutParamsSchema.parse(params);
         await client.logout();
+        if (this.options.transport === "http") client.wipeStoredData();
         return jsonResponse({ ok: true });
       }
     );
@@ -673,12 +704,62 @@ export class WhatsAppMcpServer {
   }
 
   async start(): Promise<void> {
+    this.startRetention();
     if (this.options.transport === "http") {
       await this.startHttp();
       return;
     }
 
     await this.startDaemon();
+  }
+
+  private every(ms: number, run: () => void): void {
+    const timer = setInterval(run, ms);
+    timer.unref();
+    this.timers.push(timer);
+  }
+
+  private startRetention(): void {
+    const days = this.options.retentionDays;
+    if (!days) return;
+    this.purgeExpiredMessages(days);
+    this.every(RETENTION_SWEEP_MS, () => this.purgeExpiredMessages(days));
+  }
+
+  private purgeExpiredMessages(days: number): void {
+    const cutoff = Math.floor(Date.now() / 1000) - days * SECONDS_PER_DAY;
+    const clients = this.localClient ? [this.localClient] : this.sessions.all();
+    for (const client of clients) {
+      try {
+        const purged = client.purgeMessagesBefore(cutoff);
+        if (purged > 0) {
+          process.stderr.write(`[whatsapp-mcp] retention removed ${purged} messages older than ${days} days\n`);
+        }
+      } catch (error) {
+        process.stderr.write(`[whatsapp-mcp] retention failed: ${error}\n`);
+      }
+    }
+  }
+
+  private async trustedIdentityFor(bearer: string): Promise<ResolvedIdentity | null> {
+    const verifier = this.options.trustedIdentity;
+    if (!verifier || !looksLikeJwt(bearer)) return null;
+    try {
+      return await verifier.verify(bearer);
+    } catch (error) {
+      const reason = error instanceof TrustedIdentityRefused ? error.reason : String(error);
+      process.stderr.write(`[whatsapp-mcp] trusted identity refused: ${reason}\n`);
+      return null;
+    }
+  }
+
+  private sweepIdleTransports(): void {
+    const idleSince = Date.now() - TRANSPORT_IDLE_MS;
+    for (const [id, entry] of this.transports) {
+      if (entry.lastSeen >= idleSince) continue;
+      this.transports.delete(id);
+      entry.transport.close().catch(() => undefined);
+    }
   }
 
   private async startDaemon(): Promise<void> {
@@ -715,6 +796,8 @@ export class WhatsAppMcpServer {
       throw new Error("http transport requires the OAuth provider");
     }
 
+    this.every(TRANSPORT_SWEEP_MS, () => this.sweepIdleTransports());
+
     const restored = this.sessions.restorePaired();
     if (restored.length > 0) {
       process.stderr.write(`[whatsapp-mcp] restoring sessions: ${restored.join(", ")}\n`);
@@ -748,9 +831,10 @@ export class WhatsAppMcpServer {
 
         const bearer = readBearer(req);
         const staticAuthorized = matchesToken(bearer, authToken);
-        const identity = bearer === "" ? null : oauth.resolveIdentity(bearer);
+        const trusted = await this.trustedIdentityFor(bearer);
+        const identity = trusted ?? (bearer === "" ? null : oauth.resolveIdentity(bearer));
         const authorized =
-          staticAuthorized || (bearer !== "" && oauth.verifyAccessToken(bearer));
+          staticAuthorized || trusted !== null || (bearer !== "" && oauth.verifyAccessToken(bearer));
 
         if (!authorized) {
           res.writeHead(401, {
@@ -778,6 +862,8 @@ export class WhatsAppMcpServer {
           return;
         }
 
+        if (known) known.lastSeen = Date.now();
+
         let transport = known?.transport;
 
         if (!transport) {
@@ -796,7 +882,7 @@ export class WhatsAppMcpServer {
           const created = new StreamableHTTPServerTransport({
             sessionIdGenerator: () => randomUUID(),
             onsessioninitialized: (id) => {
-              this.transports.set(id, { transport: created, sessionKey });
+              this.transports.set(id, { transport: created, sessionKey, lastSeen: Date.now() });
             },
           });
 
@@ -890,6 +976,7 @@ export class WhatsAppMcpServer {
   setupGracefulShutdown(): void {
     const shutdown = async (signal: string): Promise<void> => {
       process.stderr.write(`[whatsapp-mcp] received ${signal}, shutting down\n`);
+      for (const timer of this.timers) clearInterval(timer);
       for (const { transport } of this.transports.values()) {
         await transport.close().catch(() => undefined);
       }
