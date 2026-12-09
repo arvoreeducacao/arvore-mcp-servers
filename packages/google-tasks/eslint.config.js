@@ -25,6 +25,7 @@ export default [
         NodeJS: "readonly",
         URL: "readonly",
         URLSearchParams: "readonly",
+        AbortSignal: "readonly",
         RequestInit: "readonly",
         FormData: "readonly",
         Blob: "readonly",

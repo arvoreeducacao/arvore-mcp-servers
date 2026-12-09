@@ -2,6 +2,7 @@
 
 import { randomBytes } from "node:crypto";
 import { GoogleTasksMCPServer } from "./server.js";
+import { GoogleTokenVerifier } from "./google-token.js";
 import { DEFAULT_SCOPES, revokeRefreshToken, runAuthorizationFlow } from "./oauth.js";
 
 const subcommand = process.argv[2];
@@ -15,8 +16,21 @@ const clientId = process.env.GTASKS_MCP_CLIENT_ID || process.env.GTASKS_MCP_SIGN
 const clientSecret =
   process.env.GTASKS_MCP_CLIENT_SECRET || process.env.GTASKS_MCP_SIGNIN_CLIENT_SECRET;
 const refreshToken = process.env.GTASKS_MCP_REFRESH_TOKEN;
+const googleTokenAudiences = readList(process.env.GTASKS_MCP_GOOGLE_TOKEN_AUDIENCES);
+const googleTokenDomains = readList(process.env.GTASKS_MCP_GOOGLE_TOKEN_DOMAINS).map((domain) =>
+  domain.toLowerCase().replace(/^@/, "")
+);
+const googleTokenMode = googleTokenAudiences.length > 0;
 
-if (!clientId || !clientSecret) {
+if (googleTokenMode && googleTokenDomains.length === 0) {
+  console.error(
+    "Error: GTASKS_MCP_GOOGLE_TOKEN_DOMAINS is required with GTASKS_MCP_GOOGLE_TOKEN_AUDIENCES.\n" +
+      "List the email domains whose Google accounts may use this server, e.g. example.com"
+  );
+  process.exit(1);
+}
+
+if (!googleTokenMode && (!clientId || !clientSecret)) {
   console.error(
     "Error: GTASKS_MCP_CLIENT_ID and GTASKS_MCP_CLIENT_SECRET are required.\n" +
       "Create an OAuth Desktop client at https://console.cloud.google.com/apis/credentials,\n" +
@@ -29,7 +43,7 @@ const hasSignIn = !!(
   process.env.GTASKS_MCP_SIGNIN_CLIENT_ID && process.env.GTASKS_MCP_SIGNIN_CLIENT_SECRET
 );
 
-if (!refreshToken && !hasSignIn) {
+if (!refreshToken && !hasSignIn && !googleTokenMode) {
   console.error(
     "Error: GTASKS_MCP_REFRESH_TOKEN is required unless Google sign-in is configured.\n" +
       "Run `google-tasks-mcp auth login` locally and store the printed refresh token,\n" +
@@ -44,10 +58,17 @@ const transport =
     ? "http"
     : "stdio";
 
+if (googleTokenMode && transport !== "http") {
+  console.error("Error: GTASKS_MCP_GOOGLE_TOKEN_AUDIENCES needs MCP_TRANSPORT=http.");
+  process.exit(1);
+}
+
 const authToken = process.env.MCP_AUTH_TOKEN || "";
 let signingKey = process.env.MCP_TOKEN_SIGNING_KEY?.trim() || "";
 
-if (transport === "http" && authToken.length < 16) {
+const authTokenOptional = googleTokenMode && authToken === "";
+
+if (transport === "http" && !authTokenOptional && authToken.length < 16) {
   console.error(
     "Error: MCP_AUTH_TOKEN with at least 16 characters is required for the http transport.\n" +
       "It guards /mcp and doubles as the credential of the built-in OAuth authorization server.\n" +
@@ -70,6 +91,8 @@ if (transport === "http") {
   }
   if (!signingKey) {
     signingKey = randomBytes(32).toString("hex");
+  }
+  if (!process.env.MCP_TOKEN_SIGNING_KEY?.trim() && !googleTokenMode) {
     process.stderr.write(
       "[google-tasks-mcp] MCP_TOKEN_SIGNING_KEY is not set — generated an ephemeral one.\n" +
         "Every restart invalidates the issued tokens and everyone signs in again.\n"
@@ -111,7 +134,8 @@ if (signInClientId && signInDomains.length === 0) {
 
 try {
   const server = new GoogleTasksMCPServer({
-    client: refreshToken ? { clientId, clientSecret, refreshToken } : null,
+    client:
+      refreshToken && clientId && clientSecret ? { clientId, clientSecret, refreshToken } : null,
     transport,
     host: process.env.HOST || "0.0.0.0",
     port: parsePort(process.env.PORT, 8080),
@@ -132,6 +156,14 @@ try {
       signInClientId && signInClientSecret
         ? { clientId: signInClientId, clientSecret: signInClientSecret }
         : undefined,
+    googleToken: googleTokenMode
+      ? {
+          verifier: new GoogleTokenVerifier({
+            audiences: googleTokenAudiences,
+            allowedDomains: googleTokenDomains,
+          }),
+        }
+      : undefined,
   });
 
   server.setupGracefulShutdown();
@@ -196,4 +228,11 @@ function parsePort(value: string | undefined, fallback: number): number {
     process.exit(1);
   }
   return parsed;
+}
+
+function readList(value: string | undefined): string[] {
+  return (value || "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
 }

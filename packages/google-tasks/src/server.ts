@@ -8,23 +8,31 @@ import { GoogleSignInConfig, OAuthProvider, ResolvedIdentity } from "./oauth-pro
 import { GoogleTasksClient } from "./client.js";
 import { GoogleTasksMCPTools } from "./tools.js";
 import {
+  GOOGLE_AUTHORIZATION_SERVER,
+  GOOGLE_TOKEN_SCOPES,
+  GoogleTokenCheckUnavailable,
+  GoogleTokenIdentity,
+  GoogleTokenVerdict,
+  GoogleTokenVerifier,
+} from "./google-token.js";
+import {
   ClearCompletedParamsSchema,
   CreateTaskListParamsSchema,
   CreateTaskParamsSchema,
   DeleteTaskListParamsSchema,
   DeleteTaskParamsSchema,
   GetTaskParamsSchema,
-  GoogleTasksClientConfig,
   ListTaskListsParamsSchema,
   ListTasksParamsSchema,
   MoveTaskParamsSchema,
+  RefreshTokenClientConfig,
   RenameTaskListParamsSchema,
   SetTaskCompletedParamsSchema,
   UpdateTaskParamsSchema,
 } from "./types.js";
 
 export interface GoogleTasksMCPServerOptions {
-  client: GoogleTasksClientConfig | null;
+  client: RefreshTokenClientConfig | null;
   transport: "stdio" | "http";
   host: string;
   port: number;
@@ -34,6 +42,12 @@ export interface GoogleTasksMCPServerOptions {
   publicUrl?: string;
   googleSignIn?: GoogleSignInConfig;
   signInCredentials?: { clientId: string; clientSecret: string };
+  googleToken?: { verifier: GoogleTokenVerifier };
+}
+
+interface GoogleSession {
+  subject: string;
+  token: { current: string };
 }
 
 export class GoogleTasksMCPServer {
@@ -42,6 +56,7 @@ export class GoogleTasksMCPServer {
   private options: GoogleTasksMCPServerOptions;
   private httpServer: HttpServer | null = null;
   private transports = new Map<string, StreamableHTTPServerTransport>();
+  private googleSessions = new Map<string, GoogleSession>();
   private oauth: OAuthProvider;
   private publicUrl: string;
 
@@ -94,7 +109,10 @@ export class GoogleTasksMCPServer {
   }
 
   private createMcpServer(identity: ResolvedIdentity | null = null): McpServer {
-    const tools = this.toolsFor(identity);
+    return this.buildMcpServer(this.toolsFor(identity));
+  }
+
+  private buildMcpServer(tools: GoogleTasksMCPTools): McpServer {
     const server = new McpServer(
       {
         name: "google-tasks-mcp-server",
@@ -267,7 +285,21 @@ export class GoogleTasksMCPServer {
           return;
         }
 
+        if (this.options.googleToken && url.pathname.startsWith("/.well-known/oauth-protected-resource")) {
+          sendJson(res, 200, {
+            resource: `${this.publicUrl}/mcp`,
+            authorization_servers: [GOOGLE_AUTHORIZATION_SERVER],
+            bearer_methods_supported: ["header"],
+            scopes_supported: GOOGLE_TOKEN_SCOPES,
+          });
+          return;
+        }
+
         if (this.oauth.handles(url.pathname)) {
+          if (this.options.googleToken) {
+            sendJson(res, 404, { error: "not_found" });
+            return;
+          }
           await this.oauth.handle(req, res, url);
           return;
         }
@@ -279,19 +311,36 @@ export class GoogleTasksMCPServer {
         }
 
         const bearer = readBearer(req);
-        const staticAuthorized = matchesToken(bearer, authToken);
-        const identity =
-          staticAuthorized || bearer === "" ? null : this.oauth.resolveIdentity(bearer);
-        const authorized =
-          staticAuthorized || (bearer !== "" && this.oauth.verifyAccessToken(bearer));
+        const staticAuthorized =
+          matchesToken(bearer, authToken) && !(this.options.googleToken && !this.serviceTools);
+        let identity: ResolvedIdentity | null = null;
+        let googleIdentity: GoogleTokenIdentity | null = null;
 
-        if (!authorized) {
-          res.writeHead(401, {
-            "Content-Type": "application/json",
-            "WWW-Authenticate": `Bearer realm="google-tasks-mcp", resource_metadata="${this.publicUrl}/.well-known/oauth-protected-resource"`,
-          });
-          res.end(JSON.stringify({ error: "unauthorized" }));
-          return;
+        if (!staticAuthorized && this.options.googleToken) {
+          if (!bearer) {
+            this.unauthorized(res);
+            return;
+          }
+          let verdict: GoogleTokenVerdict;
+          try {
+            verdict = await this.options.googleToken.verifier.verify(bearer);
+          } catch (error) {
+            if (!(error instanceof GoogleTokenCheckUnavailable)) throw error;
+            res.writeHead(503, { "Content-Type": "application/json", "Retry-After": "5" });
+            res.end(JSON.stringify({ error: "could not check the Google token, try again" }));
+            return;
+          }
+          if (!verdict.ok) {
+            this.rejectGoogleToken(res, verdict.reason);
+            return;
+          }
+          googleIdentity = verdict.identity;
+        } else if (!staticAuthorized) {
+          if (!bearer || !this.oauth.verifyAccessToken(bearer)) {
+            this.unauthorized(res);
+            return;
+          }
+          identity = this.oauth.resolveIdentity(bearer);
         }
 
         if (req.method !== "POST" && req.method !== "GET" && req.method !== "DELETE") {
@@ -303,6 +352,17 @@ export class GoogleTasksMCPServer {
         const body = req.method === "POST" ? await readJsonBody(req) : undefined;
         const sessionId = req.headers["mcp-session-id"] as string | undefined;
         let transport = sessionId ? this.transports.get(sessionId) : undefined;
+
+        if (transport && sessionId) {
+          const session = this.googleSessions.get(sessionId);
+          if (session || googleIdentity) {
+            if (!session || !googleIdentity || session.subject !== googleIdentity.subject) {
+              sendJson(res, 403, { error: "this session belongs to another account" });
+              return;
+            }
+            session.token.current = bearer;
+          }
+        }
 
         if (!transport) {
           if (req.method !== "POST" || !isInitializeRequest(body)) {
@@ -317,18 +377,33 @@ export class GoogleTasksMCPServer {
             return;
           }
 
+          const google: GoogleSession | null = googleIdentity
+            ? { subject: googleIdentity.subject, token: { current: bearer } }
+            : null;
+
           const created = new StreamableHTTPServerTransport({
             sessionIdGenerator: () => randomUUID(),
             onsessioninitialized: (id) => {
               this.transports.set(id, created);
+              if (google) this.googleSessions.set(id, google);
             },
           });
 
           created.onclose = () => {
-            if (created.sessionId) this.transports.delete(created.sessionId);
+            if (created.sessionId) {
+              this.transports.delete(created.sessionId);
+              this.googleSessions.delete(created.sessionId);
+            }
           };
 
-          await this.createMcpServer(identity).connect(created);
+          const mcpServer = google
+            ? this.buildMcpServer(
+                new GoogleTasksMCPTools(
+                  new GoogleTasksClient({ accessToken: () => google.token.current })
+                )
+              )
+            : this.createMcpServer(identity);
+          await mcpServer.connect(created);
           transport = created;
         }
 
@@ -348,8 +423,43 @@ export class GoogleTasksMCPServer {
     });
 
     console.error(
-      `Google Tasks MCP Server listening on http://${host}:${port}/mcp (public ${this.publicUrl}) — bearer or OAuth`
+      `Google Tasks MCP Server listening on http://${host}:${port}/mcp (public ${this.publicUrl}) — ${
+        this.options.googleToken ? "Google access tokens" : "bearer or OAuth"
+      }`
     );
+  }
+
+  private unauthorized(res: ServerResponse): void {
+    const scope = this.options.googleToken ? `, scope="${GOOGLE_TOKEN_SCOPES.join(" ")}"` : "";
+    res.writeHead(401, {
+      "Content-Type": "application/json",
+      "WWW-Authenticate": `Bearer realm="google-tasks-mcp", resource_metadata="${this.publicUrl}/.well-known/oauth-protected-resource"${scope}`,
+    });
+    res.end(JSON.stringify({ error: "unauthorized" }));
+  }
+
+  private rejectGoogleToken(
+    res: ServerResponse,
+    reason: Extract<GoogleTokenVerdict, { ok: false }>["reason"]
+  ): void {
+    if (reason === "invalid") {
+      this.unauthorized(res);
+      return;
+    }
+    if (reason === "scope") {
+      res.writeHead(403, {
+        "Content-Type": "application/json",
+        "WWW-Authenticate": `Bearer realm="google-tasks-mcp", error="insufficient_scope", scope="${GOOGLE_TOKEN_SCOPES.join(" ")}", resource_metadata="${this.publicUrl}/.well-known/oauth-protected-resource"`,
+      });
+      res.end(JSON.stringify({ error: "insufficient_scope" }));
+      return;
+    }
+    sendJson(res, 403, {
+      error:
+        reason === "audience"
+          ? "this Google token was issued to an app this server does not accept"
+          : "this Google account is not from an allowed domain",
+    });
   }
 
   setupGracefulShutdown(): void {
@@ -364,6 +474,11 @@ export class GoogleTasksMCPServer {
     process.on("SIGINT", shutdown);
     process.on("SIGTERM", shutdown);
   }
+}
+
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  res.writeHead(status, { "Content-Type": "application/json" });
+  res.end(JSON.stringify(body));
 }
 
 function readBearer(req: IncomingMessage): string {
