@@ -11,11 +11,17 @@ export class GoogleTasksMCPError extends Error {
   }
 }
 
-export interface GoogleTasksClientConfig {
+export interface RefreshTokenClientConfig {
   clientId: string;
   clientSecret: string;
   refreshToken: string;
 }
+
+export interface AccessTokenClientConfig {
+  accessToken: () => string;
+}
+
+export type GoogleTasksClientConfig = RefreshTokenClientConfig | AccessTokenClientConfig;
 
 export interface TokenResponse {
   access_token: string;

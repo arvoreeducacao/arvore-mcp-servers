@@ -18,15 +18,18 @@ export class GoogleTasksClient {
   }
 
   private async token(): Promise<string> {
+    const config = this.config;
+    if ("accessToken" in config) return config.accessToken();
+
     if (this.accessToken && Date.now() < this.expiresAt - TOKEN_SKEW_MS) {
       return this.accessToken;
     }
 
     if (!this.refreshing) {
       this.refreshing = refreshAccessToken({
-        clientId: this.config.clientId,
-        clientSecret: this.config.clientSecret,
-        refreshToken: this.config.refreshToken,
+        clientId: config.clientId,
+        clientSecret: config.clientSecret,
+        refreshToken: config.refreshToken,
       })
         .then((tokens) => {
           this.accessToken = tokens.access_token;

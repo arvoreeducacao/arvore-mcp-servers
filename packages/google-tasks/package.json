@@ -1,6 +1,6 @@
 {
   "name": "@arvoretech/google-tasks-mcp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Google Tasks MCP Server — list, create, update, complete and organize Google Tasks via the Tasks API",
   "main": "dist/lib.js",
   "type": "module",
