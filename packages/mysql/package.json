@@ -36,8 +36,8 @@
   },
   "dependencies": {
     "@aws-sdk/rds-signer": "^3.1105.0",
-    "@modelcontextprotocol/sdk": "~1.32.1",
-    "mysql2": "^3.22.0",
-    "zod": "^3.22.4"
+    "@modelcontextprotocol/sdk": "~1.32.2",
+    "mysql2": "^3.27.0",
+    "zod": "^3.25.76"
   }
 }

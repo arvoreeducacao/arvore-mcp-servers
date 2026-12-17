@@ -47,6 +47,6 @@
     "remark-parse": "^11.0.0",
     "slackify-markdown": "^5.0.0",
     "unified": "^11.0.5",
-    "zod": "^3.22.4"
+    "zod": "^3.25.76"
   }
 }
