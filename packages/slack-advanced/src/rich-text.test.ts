@@ -106,6 +106,23 @@ describe("markdownToRichText", () => {
     ]);
   });
 
+  it("reads a Slack-style labeled link sent as markdown as a link with its label", () => {
+    const [section] = elements(":point_right: <https://github.com/org/repo/pull/1|PR> para algo");
+    expect(section.elements).toEqual([
+      { type: "emoji", name: "point_right" },
+      { type: "text", text: " " },
+      { type: "link", url: "https://github.com/org/repo/pull/1", text: "PR" },
+      { type: "text", text: " para algo" },
+    ]);
+  });
+
+  it("keeps a pipe that is part of a markdown link URL", () => {
+    const [section] = elements("[docs](https://example.com/a|b)");
+    expect(section.elements).toEqual([
+      { type: "link", url: "https://example.com/a|b", text: "docs" },
+    ]);
+  });
+
   it("returns nothing for empty text", () => {
     expect(markdownToRichText("")).toEqual([]);
   });

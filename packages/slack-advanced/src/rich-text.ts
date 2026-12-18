@@ -138,9 +138,9 @@ function inline(nodes: MdastNode[], style: Style): RichTextElement[] {
         elements.push(text(node.value ?? "", { ...style, code: true }));
         break;
       case "link": {
-        const label = plainText(node.children ?? []);
-        const link: RichTextElement = { type: "link", url: node.url ?? "" };
-        if (label && label !== node.url) link.text = label;
+        const { url, label } = splitMrkdwnAutolink(node.url ?? "", plainText(node.children ?? []));
+        const link: RichTextElement = { type: "link", url };
+        if (label && label !== url) link.text = label;
         if (Object.keys(style).length > 0) link.style = style;
         elements.push(link);
         break;
@@ -184,6 +184,12 @@ function text(value: string, style: Style): RichTextElement {
   const element: RichTextElement = { type: "text", text: value };
   if (Object.keys(style).length > 0) element.style = style;
   return element;
+}
+
+function splitMrkdwnAutolink(url: string, label: string): { url: string; label: string } {
+  const pipe = url.indexOf("|");
+  if (pipe === -1 || label !== url) return { url, label };
+  return { url: url.slice(0, pipe), label: url.slice(pipe + 1) };
 }
 
 function plainText(nodes: MdastNode[]): string {
