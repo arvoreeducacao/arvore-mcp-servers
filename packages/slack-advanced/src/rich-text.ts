@@ -37,8 +37,17 @@ function mrkdwnToMarkdown(mrkdwn: string): string {
   });
 }
 
+function labeledMrkdwnLinksToMarkdown(markdown: string): string {
+  return markdown.replace(MRKDWN_PROTECTED, (chunk) => {
+    const link = MRKDWN_LINK_CHUNK.exec(chunk);
+    if (!link || link[2] === undefined) return chunk;
+    return `[${link[2].replace(/[\\[\]]/g, "\\$&")}](<${link[1]}>)`;
+  });
+}
+
 export function markdownToRichText(markdown: string): RichTextElement[] {
-  const tree = unified().use(remarkParse).use(remarkGfm).parse(markdown) as MdastNode;
+  const source = labeledMrkdwnLinksToMarkdown(markdown);
+  const tree = unified().use(remarkParse).use(remarkGfm).parse(source) as MdastNode;
   const blocks: RichTextElement[] = [];
   let pending: RichTextElement[] = [];
 
