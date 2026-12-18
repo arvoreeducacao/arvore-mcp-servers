@@ -123,6 +123,20 @@ describe("markdownToRichText", () => {
     ]);
   });
 
+  it("keeps an explicit markdown link whose label is its URL with a pipe", () => {
+    const [section] = elements("[https://example.com/a|b](https://example.com/a|b)");
+    expect(section.elements).toEqual([{ type: "link", url: "https://example.com/a|b" }]);
+  });
+
+  it("leaves a Slack-style link inside inline code as code", () => {
+    const [section] = elements("use `<https://example.com|PR>` here");
+    expect(section.elements).toEqual([
+      { type: "text", text: "use " },
+      { type: "text", text: "<https://example.com|PR>", style: { code: true } },
+      { type: "text", text: " here" },
+    ]);
+  });
+
   it("returns nothing for empty text", () => {
     expect(markdownToRichText("")).toEqual([]);
   });

@@ -37,8 +37,17 @@ function mrkdwnToMarkdown(mrkdwn: string): string {
   });
 }
 
+function labeledMrkdwnLinksToMarkdown(markdown: string): string {
+  return markdown.replace(MRKDWN_PROTECTED, (chunk) => {
+    const link = MRKDWN_LINK_CHUNK.exec(chunk);
+    if (!link || link[2] === undefined) return chunk;
+    return `[${link[2].replace(/[\\[\]]/g, "\\$&")}](<${link[1]}>)`;
+  });
+}
+
 export function markdownToRichText(markdown: string): RichTextElement[] {
-  const tree = unified().use(remarkParse).use(remarkGfm).parse(markdown) as MdastNode;
+  const source = labeledMrkdwnLinksToMarkdown(markdown);
+  const tree = unified().use(remarkParse).use(remarkGfm).parse(source) as MdastNode;
   const blocks: RichTextElement[] = [];
   let pending: RichTextElement[] = [];
 
@@ -138,9 +147,9 @@ function inline(nodes: MdastNode[], style: Style): RichTextElement[] {
         elements.push(text(node.value ?? "", { ...style, code: true }));
         break;
       case "link": {
-        const { url, label } = splitMrkdwnAutolink(node.url ?? "", plainText(node.children ?? []));
-        const link: RichTextElement = { type: "link", url };
-        if (label && label !== url) link.text = label;
+        const label = plainText(node.children ?? []);
+        const link: RichTextElement = { type: "link", url: node.url ?? "" };
+        if (label && label !== node.url) link.text = label;
         if (Object.keys(style).length > 0) link.style = style;
         elements.push(link);
         break;
@@ -184,12 +193,6 @@ function text(value: string, style: Style): RichTextElement {
   const element: RichTextElement = { type: "text", text: value };
   if (Object.keys(style).length > 0) element.style = style;
   return element;
-}
-
-function splitMrkdwnAutolink(url: string, label: string): { url: string; label: string } {
-  const pipe = url.indexOf("|");
-  if (pipe === -1 || label !== url) return { url, label };
-  return { url: url.slice(0, pipe), label: url.slice(pipe + 1) };
 }
 
 function plainText(nodes: MdastNode[]): string {
