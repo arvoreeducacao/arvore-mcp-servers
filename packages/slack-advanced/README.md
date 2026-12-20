@@ -1,6 +1,21 @@
 # @arvoretech/slack-advanced-mcp
 
-Advanced Slack MCP server: semantic user search, smart DMs, style analysis, thread extraction, audio transcription and image analysis. Every call runs as the authenticated user (`SLACK_USER_TOKEN`, an `xoxp-` token).
+Advanced Slack MCP server: semantic user search, smart DMs, style analysis, thread extraction, audio transcription and image analysis. Every call runs as the authenticated user, with an `xoxp-` user token.
+
+## Signing in
+
+There are two ways to give the server a user token:
+
+| setting | what happens |
+| --- | --- |
+| `SLACK_LOGIN_URL` | The server gains a `slack_login` tool. It asks the login service at that address for a Slack consent page on the team's shared Slack app, opens it in the browser, waits for the user to click Allow and keeps the token. Nobody needs a Slack app of their own. |
+| `SLACK_USER_TOKEN` | The server uses that token as it is, as before. |
+
+A token from `slack_login` wins over `SLACK_USER_TOKEN`. It is kept in `~/.config/slack-advanced-mcp/token.json` (mode 600), or in `SLACK_TOKEN_FILE`. That folder is inside the locations the file tools refuse to read or write.
+
+The login service holds the app's client secret and trades Slack's code for the token; the server only ever sees the user's own token. It must answer `POST /oauth/start` with `{ ok, url, state, claim, until }`, where `url` is a `https://slack.com/oauth/v2/authorize` address, and `GET /oauth/wait?state=&claim=` with `{ ok, pending }` until it hands back `{ ok, token, user, team, scope }` once.
+
+Without a token, every tool fails with `NOT_SIGNED_IN` and names `slack_login`. A revoked or expired token fails the same way; `slack_login` with `restart: true` signs in again.
 
 ## Text formatting
 
@@ -64,7 +79,7 @@ The server runs on a user token (`xoxp-`). The Slack app behind it needs these U
 | `files:read`, `files:write` | reading and uploading images, audio and files |
 | `search:read` | `search_messages` |
 
-When a scope is missing the call fails with `MISSING_SCOPE` and the message names the scope Slack asked for. Add it to the app, reinstall it and replace `SLACK_USER_TOKEN` with the new token. Finding people never fails for a missing scope: a source the token cannot read is skipped and the rest still works.
+When a scope is missing the call fails with `MISSING_SCOPE` and the message names the scope Slack asked for. Add it to the app, reinstall it and sign in again with `slack_login` (or replace `SLACK_USER_TOKEN`). Finding people never fails for a missing scope: a source the token cannot read is skipped and the rest still works.
 
 ## Safety
 

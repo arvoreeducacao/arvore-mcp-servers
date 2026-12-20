@@ -58,10 +58,19 @@ function describeNetworkError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+const SIGNED_OUT_ERRORS = new Set(["not_authed", "invalid_auth", "token_revoked", "token_expired", "account_inactive"]);
+
+export function notSignedInError(reason?: string): SlackAdvancedMCPError {
+  return new SlackAdvancedMCPError(
+    `Not signed in to Slack${reason ? ` (${reason})` : ""}. Call the slack_login tool to sign in through the team's Slack app, then retry`,
+    "NOT_SIGNED_IN"
+  );
+}
+
 export function missingScopeError(method: string, needed?: unknown): SlackAdvancedMCPError {
   const scope = typeof needed === "string" && needed ? needed : "an extra";
   return new SlackAdvancedMCPError(
-    `Slack API error: missing_scope. ${method} needs the ${scope} scope, which this token was not granted. Add ${scope} to the User Token Scopes of the Slack app, reinstall the app and update SLACK_USER_TOKEN`,
+    `Slack API error: missing_scope. ${method} needs the ${scope} scope, which this token was not granted. Add ${scope} to the User Token Scopes of the Slack app, reinstall the app and sign in again with slack_login`,
     "MISSING_SCOPE"
   );
 }
@@ -145,7 +154,7 @@ interface DiskCache {
 
 export class SlackClient {
   private readonly baseUrl = "https://slack.com/api";
-  private readonly token: string;
+  private token: string;
   private usersCache: Map<string, CachedUser> | null = null;
   private usersCacheTimestamp = 0;
   private readonly CACHE_TTL_MS: number;
@@ -165,6 +174,14 @@ export class SlackClient {
     this.retryBaseMs = options.retryBaseMs ?? 1_000;
     this.channelCacheTtlMs = (options.channelCacheTtlMinutes ?? 60) * 60 * 1000;
     this.loadDiskCache();
+  }
+
+  setToken(token: string): void {
+    this.token = token;
+  }
+
+  hasToken(): boolean {
+    return this.token.length > 0;
   }
 
   private loadDiskCache(): void {
@@ -206,6 +223,7 @@ export class SlackClient {
   }
 
   async request<T>(method: string, params?: Record<string, unknown>): Promise<T> {
+    if (!this.token) throw notSignedInError();
     const url = `${this.baseUrl}/${method}`;
     const retrySafe = !NON_IDEMPOTENT_METHODS.has(method);
     const body = params
@@ -269,6 +287,10 @@ export class SlackClient {
 
       if (!data.ok && data.error === "missing_scope") {
         throw missingScopeError(method, data.needed);
+      }
+
+      if (!data.ok && SIGNED_OUT_ERRORS.has(String(data.error))) {
+        throw notSignedInError(String(data.error));
       }
 
       if (!data.ok) {
@@ -533,6 +555,7 @@ export class SlackClient {
 
   async downloadFile(urlPrivate: string): Promise<Buffer> {
     assertSlackFileUrl(urlPrivate);
+    if (!this.token) throw notSignedInError();
 
     let res: Response;
     try {

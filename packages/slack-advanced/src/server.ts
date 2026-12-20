@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { SlackClient } from "./slack-client.js";
@@ -11,6 +12,7 @@ import { ImageTools } from "./tools/images.js";
 import { UploadTools } from "./tools/uploads.js";
 import { DiscoveryTools } from "./tools/discovery.js";
 import { FileAccessPolicy, parseAllowedDirs } from "./file-access.js";
+import { SlackLogin, defaultTokenFile, resolveToken } from "./login.js";
 import {
   SearchUsersParamsSchema,
   GetUserProfileParamsSchema,
@@ -52,11 +54,14 @@ export class SlackAdvancedMCPServer {
   private readonly imageTools: ImageTools;
   private readonly uploadTools: UploadTools;
   private readonly discoveryTools: DiscoveryTools;
+  private readonly login: SlackLogin | null;
 
   constructor() {
-    const slackToken = process.env.SLACK_USER_TOKEN;
-    if (!slackToken) {
-      throw new Error("Missing required env var: SLACK_USER_TOKEN (xoxp-... user token)");
+    const tokenFile = defaultTokenFile(process.env);
+    const { token: slackToken } = resolveToken(process.env, tokenFile);
+    const loginUrl = process.env.SLACK_LOGIN_URL?.trim() ?? "";
+    if (!slackToken && !loginUrl) {
+      throw new Error("Missing Slack credentials: set SLACK_LOGIN_URL to sign in through the team's Slack app, or SLACK_USER_TOKEN (xoxp-... user token)");
     }
 
     this.server = new McpServer({
@@ -88,11 +93,30 @@ export class SlackAdvancedMCPServer {
     this.imageTools = new ImageTools(slack, files);
     this.uploadTools = new UploadTools(slack, elevenlabs, files);
     this.discoveryTools = new DiscoveryTools(slack);
+    this.login = loginUrl ? new SlackLogin({ relayUrl: loginUrl, tokenFile, onToken: (token) => slack.setToken(token) }) : null;
 
     this.setupTools();
   }
 
   private setupTools(): void {
+    if (this.login) {
+      const login = this.login;
+      this.server.registerTool("slack_login", {
+        title: "Sign in to Slack",
+        description:
+          "Sign the user in to Slack through the team's shared Slack app, so every other tool runs as them. Opens the Slack consent page in the browser and waits for the user to click Allow. Call it when a tool fails with NOT_SIGNED_IN, or with restart: true to sign in again (another account, or new permissions). If it answers pending, ask the user to finish on the Slack page and call it again.",
+        inputSchema: { restart: z.boolean().optional().describe("Start a new login even if one is already signed in or waiting") },
+      }, async (params, extra) => {
+        try {
+          const result = await login.run({ restart: params.restart === true, signal: extra?.signal });
+          return { content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }] };
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          return { content: [{ type: "text" as const, text: message }], isError: true };
+        }
+      });
+    }
+
     this.server.registerTool("search_users", {
       title: "Search Users",
       description:
