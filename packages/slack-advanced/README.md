@@ -37,6 +37,8 @@ Two things the markdown converter protects that a plain markdown-to-mrkdwn pass 
 
 `content_type` is still accepted on `send_channel_message` and maps to `format` (`text/plain` to `mrkdwn`, `text/markdown` to `markdown`).
 
+`send_dm` and `send_channel_message` send links without previews, so a message full of links stays short. Pass `link_previews: true` when the preview is the point, such as an announcement whose link an installed app turns into a card.
+
 ## Reading messages back
 
 Slack rewrites a message's top-level `text` field into a single flat line whenever the message carries blocks, which is every message this server sends. The readers (`get_dm_history`, `list_channel_messages`, `get_thread_from_link`) therefore return the text of the message block instead, so line breaks survive the round trip.

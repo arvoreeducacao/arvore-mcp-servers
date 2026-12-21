@@ -83,8 +83,8 @@ export class MessagingTools {
         channel: channelId,
         text: mrkdwn,
         blocks: JSON.stringify(blocks),
-        unfurl_links: false,
-        unfurl_media: false,
+        unfurl_links: params.link_previews === true,
+        unfurl_media: params.link_previews === true,
       };
 
       if (params.thread_ts) {
@@ -233,8 +233,8 @@ export class MessagingTools {
         channel: channelId,
         text: mrkdwn,
         blocks: JSON.stringify(blocks),
-        unfurl_links: false,
-        unfurl_media: false,
+        unfurl_links: params.link_previews === true,
+        unfurl_media: params.link_previews === true,
       };
 
       if (params.thread_ts) {
