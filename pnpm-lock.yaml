@@ -559,8 +559,8 @@ importers:
   packages/slack-advanced:
     dependencies:
       '@elevenlabs/elevenlabs-js':
-        specifier: ^2.43.0
-        version: 2.43.0
+        specifier: ^2.85.0
+        version: 2.85.0
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
         version: 1.32.1(zod@3.25.76)
@@ -888,8 +888,8 @@ packages:
     resolution: {integrity: sha512-Ht4Ck7ygtUCS9bAnSqa7qCC63hBgFucPXFs9MBKsQ7D3KylTGDjtT290dHcFL33VAxwlE+ybnI0hDbT/mDyBkA==}
     engines: {node: '>=12.0.0'}
 
-  '@elevenlabs/elevenlabs-js@2.43.0':
-    resolution: {integrity: sha512-+1eqTvVjEdgzr8L+u/3ebavWXx/sd06zuTTAKb1wwcar3NNQBYjqmMxuVOH6iUjSUvQUWvwK7sFWZEEcE8wp6A==}
+  '@elevenlabs/elevenlabs-js@2.85.0':
+    resolution: {integrity: sha512-Inlk+07nNcZ6eXo8NhnVRmiUtwcdI9xhFJfyB4a1K4oD7obuTVloLO4JY5K1HurBeh+B7Ncf/gw9Bp0LMw7Z4w==}
     engines: {node: '>=18.0.0'}
 
   '@esbuild/aix-ppc64@0.21.5':
@@ -2231,9 +2231,6 @@ packages:
   combined-stream@1.0.8:
     resolution: {integrity: sha512-FQN4MRfuJeHf7cBbBMJFXhKSDq+2kAArBlmRBvcvFE5BB1HZKXtSFASDhdlz9zOYwxh8lDdnvmMOe/+5cdoEdg==}
     engines: {node: '>= 0.8'}
-
-  command-exists@1.2.9:
-    resolution: {integrity: sha512-LTQ/SGc+s0Xc0Fu5WaKnR0YiygZkm9eKFvyS+fRsU7/ZWFF8ykFM6Pc9aCVf1+xasOOZpO3BAVgVrKvsqKHV7w==}
 
   command-line-args@5.2.1:
     resolution: {integrity: sha512-H4UfQhZyakIjC74I9d34fGYDwk3XpSr17QhEd0Q3I9Xq1CETHo4Hcuo87WyWHpAF1aSLjLRf5lD9ZGX2qStUvg==}
@@ -4910,14 +4907,11 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  '@elevenlabs/elevenlabs-js@2.43.0':
+  '@elevenlabs/elevenlabs-js@2.85.0':
     dependencies:
-      command-exists: 1.2.9
-      node-fetch: 2.7.0
       ws: 8.22.0
     transitivePeerDependencies:
       - bufferutil
-      - encoding
       - utf-8-validate
 
   '@esbuild/aix-ppc64@0.21.5':
@@ -6251,8 +6245,6 @@ snapshots:
   combined-stream@1.0.8:
     dependencies:
       delayed-stream: 1.0.0
-
-  command-exists@1.2.9: {}
 
   command-line-args@5.2.1:
     dependencies:
