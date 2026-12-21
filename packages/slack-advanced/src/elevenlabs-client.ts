@@ -23,7 +23,7 @@ export class ElevenLabsSTTClient {
           filename,
           contentType: this.getContentType(filename),
         },
-        modelId: "scribe_v1",
+        modelId: "scribe_v3",
         languageCode,
         timestampsGranularity: "word",
         diarize: true,
