@@ -49,6 +49,10 @@ export const SendDmParamsSchema = z.object({
     .enum(["markdown", "mrkdwn"])
     .optional()
     .describe("How to read the text. markdown (default) converts **bold**, [label](url) and lists to Slack mrkdwn, keeping non-web links such as hive:// intact. mrkdwn sends the text untouched, for callers that already wrote *bold* and <url|label> by hand"),
+  link_previews: z
+    .boolean()
+    .optional()
+    .describe("Let Slack show previews for the links in the message, including previews an installed app draws for its own links. Off by default, so links stay plain lines"),
   metadata: MessageMetadataSchema
     .optional()
     .describe("Structured metadata to attach to the message. Used for app-to-app communication via Slack message metadata"),
@@ -223,6 +227,10 @@ export const SendChannelMessageParamsSchema = z.object({
     .enum(["text/plain", "text/markdown"])
     .optional()
     .describe("Legacy alias for format: text/plain means mrkdwn, text/markdown means markdown. Prefer format"),
+  link_previews: z
+    .boolean()
+    .optional()
+    .describe("Let Slack show previews for the links in the message, including previews an installed app draws for its own links. Off by default, so links stay plain lines"),
   metadata: MessageMetadataSchema
     .optional()
     .describe("Structured metadata to attach to the message. Used for app-to-app communication via Slack message metadata"),

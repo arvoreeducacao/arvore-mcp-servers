@@ -30,6 +30,25 @@ describe("AI attribution", () => {
   });
 });
 
+describe("link previews", () => {
+  const postedWith = async (linkPreviews?: boolean): Promise<Record<string, unknown>> => {
+    const request = vi.fn().mockResolvedValue({ ok: true, channel: "C1", ts: "1.0" });
+    const slack = { resolveChannelId: vi.fn().mockResolvedValue("C1"), request } as unknown as SlackClient;
+    const tools = new MessagingTools(slack);
+    await tools.sendChannelMessage({ channel: "C1", text: "see https://example.com", link_previews: linkPreviews });
+    const [, params] = request.mock.calls.find(([method]) => method === "chat.postMessage")!;
+    return params as Record<string, unknown>;
+  };
+
+  it("keeps link previews off by default", async () => {
+    expect(await postedWith()).toMatchObject({ unfurl_links: false, unfurl_media: false });
+  });
+
+  it("turns link previews on when asked", async () => {
+    expect(await postedWith(true)).toMatchObject({ unfurl_links: true, unfurl_media: true });
+  });
+});
+
 describe("thread replies", () => {
   it("posts a thread reply with the user token, keeping the attribution line", async () => {
     const request = vi.fn().mockResolvedValue({ ok: true, channel: "C1", ts: "2.0" });
