@@ -1,4 +1,5 @@
 import { MetabaseClient } from "./metabase-client.js";
+import { compactCard, compactDashboard, csvFile, formatRows } from "./format.js";
 import {
     ListCardsParams,
     GetCardParams,
@@ -38,7 +39,7 @@ export class MetabaseMCPTools {
   async getCard(params: GetCardParams): Promise<McpToolResult> {
     const card = await this.client.getCard(params.id);
     return {
-      content: [{ type: "text", text: JSON.stringify(card, null, 2) }],
+      content: [{ type: "text", text: JSON.stringify(params.full ? card : compactCard(card), null, 2) }],
     };
   }
 
@@ -75,21 +76,12 @@ export class MetabaseMCPTools {
   }
 
   async runCardQuery(params: RunCardQueryParams): Promise<McpToolResult> {
+    if (params.as_file) {
+      return csvFile(`card-${params.id}`, await this.client.exportCard(params.id, params.parameters));
+    }
     const result = await this.client.runCardQuery(params.id, params.parameters);
-    const data = result as Record<string, unknown>;
-    const rows = (data.data as Record<string, unknown>)?.rows;
-    const cols = (data.data as Record<string, unknown>)?.cols;
-
-    const formatted = {
-      row_count: data.row_count,
-      status: data.status,
-      columns: (cols as Array<Record<string, unknown>>)?.map((c) => c.display_name || c.name),
-      rows: (rows as unknown[][])?.slice(0, 100),
-      truncated: (rows as unknown[][])?.length > 100,
-    };
-
     return {
-      content: [{ type: "text", text: JSON.stringify(formatted, null, 2) }],
+      content: [{ type: "text", text: formatRows(result, params) }],
     };
   }
 
@@ -109,7 +101,7 @@ export class MetabaseMCPTools {
   async getDashboard(params: GetDashboardParams): Promise<McpToolResult> {
     const dashboard = await this.client.getDashboard(params.id);
     return {
-      content: [{ type: "text", text: JSON.stringify(dashboard, null, 2) }],
+      content: [{ type: "text", text: JSON.stringify(params.full ? dashboard : compactDashboard(dashboard), null, 2) }],
     };
   }
 
@@ -189,21 +181,12 @@ export class MetabaseMCPTools {
   }
 
   async runQuery(params: RunQueryParams): Promise<McpToolResult> {
+    if (params.as_file) {
+      return csvFile("query", await this.client.exportQuery(params.database, params.query));
+    }
     const result = await this.client.runQuery(params.database, params.query);
-    const data = result as Record<string, unknown>;
-    const rows = (data.data as Record<string, unknown>)?.rows;
-    const cols = (data.data as Record<string, unknown>)?.cols;
-
-    const formatted = {
-      row_count: data.row_count,
-      status: data.status,
-      columns: (cols as Array<Record<string, unknown>>)?.map((c) => c.display_name || c.name),
-      rows: (rows as unknown[][])?.slice(0, 200),
-      truncated: (rows as unknown[][])?.length > 200,
-    };
-
     return {
-      content: [{ type: "text", text: JSON.stringify(formatted, null, 2) }],
+      content: [{ type: "text", text: formatRows(result, params) }],
     };
   }
 

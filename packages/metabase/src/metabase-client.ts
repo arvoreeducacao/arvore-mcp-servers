@@ -1,21 +1,60 @@
 import {
+    defaultMaxExportMb,
     MetabaseConfig,
     MetabaseMCPError,
 } from "./types.js";
 
+const bytesPerMb = 1024 * 1024;
+const maxErrorChars = 2_000;
+
+function errorDetail(text: string): string {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    const error = parsed !== null && typeof parsed === "object" ? (parsed as Record<string, unknown>).error : undefined;
+    if (typeof error === "string" && error) return error.slice(0, maxErrorChars);
+  } catch {
+    return text.slice(0, maxErrorChars);
+  }
+  return text.slice(0, maxErrorChars);
+}
+
+async function readCapped(response: Response, maxBytes: number): Promise<Buffer> {
+  const reader = response.body?.getReader();
+  if (!reader) return Buffer.alloc(0);
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel();
+      throw new MetabaseMCPError(
+        `The result is larger than ${maxBytes / bytesPerMb} MB. Select fewer columns, filter, or aggregate in the SQL.`,
+        "EXPORT_TOO_LARGE"
+      );
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks);
+}
+
 export class MetabaseClient {
   private baseUrl: string;
   private apiKey: string;
+  private maxExportBytes: number;
 
   constructor(config: MetabaseConfig) {
     this.baseUrl = config.url.replace(/\/$/, "");
     this.apiKey = config.apiKey;
+    this.maxExportBytes = Number(config.maxExportMb ?? defaultMaxExportMb) * bytesPerMb;
   }
 
-  private async request<T>(
+  private async send<T>(
     method: string,
     path: string,
-    body?: unknown
+    body: unknown,
+    read: (response: Response) => Promise<T>
   ): Promise<T> {
     const url = `${this.baseUrl}/api${path}`;
     const headers: Record<string, string> = {
@@ -33,16 +72,12 @@ export class MetabaseClient {
       if (!response.ok) {
         const errorText = await response.text();
         throw new MetabaseMCPError(
-          `Metabase API error (${response.status}): ${errorText}`,
+          `Metabase API error (${response.status}): ${errorDetail(errorText)}`,
           `HTTP_${response.status}`
         );
       }
 
-      if (response.status === 204) {
-        return {} as T;
-      }
-
-      return (await response.json()) as T;
+      return await read(response);
     } catch (error) {
       if (error instanceof MetabaseMCPError) throw error;
       throw new MetabaseMCPError(
@@ -51,6 +86,25 @@ export class MetabaseClient {
         error instanceof Error ? error : undefined
       );
     }
+  }
+
+  private async request<T>(
+    method: string,
+    path: string,
+    body?: unknown
+  ): Promise<T> {
+    return this.send(method, path, body, async (response) =>
+      response.status === 204 ? ({} as T) : ((await response.json()) as T)
+    );
+  }
+
+  private async exportCsv(path: string, body: Record<string, unknown>): Promise<Buffer> {
+    return this.send("POST", path, { ...body, format_rows: false }, async (response) => {
+      if (!response.headers.get("content-type")?.startsWith("text/csv")) {
+        throw new MetabaseMCPError(`Metabase did not export the result: ${errorDetail(await response.text())}`, "EXPORT_FAILED");
+      }
+      return readCapped(response, this.maxExportBytes);
+    });
   }
 
   async testConnection(): Promise<boolean> {
@@ -98,6 +152,13 @@ export class MetabaseClient {
   ): Promise<unknown> {
     const body = parameters ? { parameters } : undefined;
     return this.request<unknown>("POST", `/card/${id}/query`, body);
+  }
+
+  async exportCard(
+    id: number,
+    parameters?: Array<Record<string, unknown>>
+  ): Promise<Buffer> {
+    return this.exportCsv(`/card/${id}/query/csv`, parameters ? { parameters } : {});
   }
 
   async listDashboards(): Promise<unknown[]> {
@@ -184,6 +245,12 @@ export class MetabaseClient {
       database,
       type: "native",
       native: { query },
+    });
+  }
+
+  async exportQuery(database: number, query: string): Promise<Buffer> {
+    return this.exportCsv("/dataset/csv", {
+      query: { database, type: "native", native: { query } },
     });
   }
 
