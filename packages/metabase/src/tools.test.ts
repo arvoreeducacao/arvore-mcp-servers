@@ -79,6 +79,70 @@ describe("MetabaseMCPTools", () => {
       expect(parsed).toEqual(card);
       expect(mockClient.getCard).toHaveBeenCalledWith(42);
     });
+
+    const heavyCard = {
+      id: 7,
+      name: "Active readers",
+      database_id: 3,
+      result_metadata: [{ name: "school", display_name: "School", fingerprint: { global: "x".repeat(60_000) } }],
+      parameters: [
+        {
+          id: "p1",
+          slug: "school",
+          type: "string/=",
+          target: ["variable", ["template-tag", "school"]],
+          values_source_config: { values: Array.from({ length: 500 }, (_, i) => [`School ${i}`]) },
+        },
+      ],
+      dataset_query: {
+        database: 3,
+        stages: [{ native: "SELECT school FROM readers", "template-tags": { school: { name: "school" } } }],
+      },
+    };
+
+    it("should return the SQL of a card without its heavy metadata", async () => {
+      mockClient.getCard.mockResolvedValue(heavyCard);
+
+      const result = await tools.getCard({ id: 7 });
+      const text = result.content[0].text;
+      const parsed = JSON.parse(text);
+
+      expect(text.length).toBeLessThan(2_000);
+      expect(parsed.sql).toBe("SELECT school FROM readers");
+      expect(parsed.template_tags).toEqual({ school: { name: "school" } });
+      expect(parsed.columns).toEqual(["School"]);
+      expect(parsed.parameters).toEqual([
+        { id: "p1", slug: "school", type: "string/=", target: ["variable", ["template-tag", "school"]] },
+      ]);
+    });
+
+    it("should read the SQL of the older query format", async () => {
+      mockClient.getCard.mockResolvedValue({
+        id: 8,
+        dataset_query: { type: "native", database: 3, native: { query: "SELECT 1" } },
+      });
+
+      const result = await tools.getCard({ id: 8 });
+
+      expect(JSON.parse(result.content[0].text)).toEqual({ id: 8, sql: "SELECT 1" });
+    });
+
+    it("should keep the query definition of a card built without SQL", async () => {
+      const query = { type: "query", database: 3, query: { "source-table": 5 } };
+      mockClient.getCard.mockResolvedValue({ id: 9, dataset_query: query });
+
+      const result = await tools.getCard({ id: 9 });
+
+      expect(JSON.parse(result.content[0].text)).toEqual({ id: 9, dataset_query: query });
+    });
+
+    it("should return the raw card when full is set", async () => {
+      mockClient.getCard.mockResolvedValue(heavyCard);
+
+      const result = await tools.getCard({ id: 7, full: true });
+
+      expect(JSON.parse(result.content[0].text)).toEqual(heavyCard);
+    });
   });
 
   describe("createCard", () => {
@@ -124,12 +188,13 @@ describe("MetabaseMCPTools", () => {
 
   describe("runCardQuery", () => {
     it("should return formatted query results with truncation info", async () => {
-      const rows = Array.from({ length: 150 }, (_, i) => [i]);
+      const rows = Array.from({ length: 2000 }, (_, i) => [i]);
       mockClient.runCardQuery.mockResolvedValue({
-        row_count: 150,
+        row_count: 2000,
         status: "completed",
         data: {
           rows,
+          rows_truncated: 2000,
           cols: [{ display_name: "ID", name: "id" }],
         },
       });
@@ -137,14 +202,16 @@ describe("MetabaseMCPTools", () => {
       const result = await tools.runCardQuery({ id: 1 });
       const parsed = JSON.parse(result.content[0].text);
 
-      expect(parsed.row_count).toBe(150);
+      expect(parsed.row_count).toBe(2000);
       expect(parsed.status).toBe("completed");
       expect(parsed.columns).toEqual(["ID"]);
-      expect(parsed.rows).toHaveLength(100);
+      expect(parsed.rows).toEqual(rows);
       expect(parsed.truncated).toBe(true);
+      expect(parsed.next_offset).toBeUndefined();
+      expect(parsed.note).toContain("2000 rows");
     });
 
-    it("should not truncate when rows <= 100", async () => {
+    it("should not truncate when every row fits", async () => {
       mockClient.runCardQuery.mockResolvedValue({
         row_count: 2,
         status: "completed",
@@ -185,6 +252,37 @@ describe("MetabaseMCPTools", () => {
       const parsed = JSON.parse(result.content[0].text);
 
       expect(parsed).toEqual(dashboard);
+    });
+
+    it("should list the cards of a dashboard without their queries", async () => {
+      const dashboard = {
+        id: 2,
+        name: "Reading",
+        tabs: [{ id: 1, name: "Overview", position: 0, entity_id: "x" }],
+        dashcards: [
+          {
+            id: 10,
+            card_id: 7,
+            dashboard_tab_id: 1,
+            row: 0,
+            col: 0,
+            size_x: 6,
+            size_y: 4,
+            visualization_settings: {},
+            card: { id: 7, name: "Active readers", display: "bar", database_id: 3, dataset_query: { big: "x" } },
+          },
+          { id: 11, card_id: null, row: 4, col: 0, visualization_settings: { text: "Notes" }, card: null },
+        ],
+      };
+      mockClient.getDashboard.mockResolvedValue(dashboard);
+
+      const compact = JSON.parse((await tools.getDashboard({ id: 2 })).content[0].text);
+      const full = JSON.parse((await tools.getDashboard({ id: 2, full: true })).content[0].text);
+
+      expect(compact.tabs).toEqual([{ id: 1, name: "Overview", position: 0 }]);
+      expect(compact.dashcards[0].card).toEqual({ id: 7, name: "Active readers", display: "bar", database_id: 3 });
+      expect(compact.dashcards[1]).toEqual({ id: 11, card_id: null, row: 4, col: 0, text: "Notes" });
+      expect(full).toEqual(dashboard);
     });
   });
 
@@ -329,8 +427,65 @@ describe("MetabaseMCPTools", () => {
 
       expect(parsed.row_count).toBe(250);
       expect(parsed.columns).toEqual(["Count"]);
-      expect(parsed.rows).toHaveLength(200);
+      expect(parsed.rows).toHaveLength(250);
+      expect(parsed.truncated).toBe(false);
+    });
+
+    it("should page through an answer that is too large for one call", async () => {
+      const rows = Array.from({ length: 1200 }, (_, i) => [i, "x".repeat(100)]);
+      mockClient.runQuery.mockResolvedValue({
+        row_count: 1200,
+        status: "completed",
+        data: { rows, cols: [{ name: "id" }, { name: "text" }] },
+      });
+
+      const read: unknown[] = [];
+      let offset: number | undefined = 0;
+      let calls = 0;
+      while (offset !== undefined) {
+        const result = await tools.runQuery({ database: 1, query: "SELECT 1", offset });
+        const text = result.content[0].text;
+        expect(text.length).toBeLessThan(60_000);
+        const parsed = JSON.parse(text);
+        expect(parsed.returned_rows).toBe(parsed.rows.length);
+        read.push(...parsed.rows);
+        offset = parsed.next_offset;
+        calls += 1;
+      }
+
+      expect(calls).toBeGreaterThan(1);
+      expect(read).toEqual(rows);
+    });
+
+    it("should respect the limit and point to the next page", async () => {
+      mockClient.runQuery.mockResolvedValue({
+        row_count: 5,
+        status: "completed",
+        data: { rows: [[1], [2], [3], [4], [5]], cols: [{ name: "id" }] },
+      });
+
+      const result = await tools.runQuery({ database: 1, query: "SELECT 1", limit: 2, offset: 1 });
+      const parsed = JSON.parse(result.content[0].text);
+
+      expect(parsed.rows).toEqual([[2], [3]]);
       expect(parsed.truncated).toBe(true);
+      expect(parsed.next_offset).toBe(3);
+    });
+
+    it("should show the error of a failed query", async () => {
+      mockClient.runQuery.mockResolvedValue({
+        row_count: 0,
+        status: "failed",
+        error: "Unknown column",
+        data: { rows: [], cols: [] },
+      });
+
+      const result = await tools.runQuery({ database: 1, query: "SELECT nope" });
+      const parsed = JSON.parse(result.content[0].text);
+
+      expect(parsed.status).toBe("failed");
+      expect(parsed.error).toBe("Unknown column");
+      expect(parsed.rows).toEqual([]);
     });
   });
 

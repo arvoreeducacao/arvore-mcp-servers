@@ -19,7 +19,8 @@ import {
     GetCollectionItemsParamsSchema,
     ListCollectionsParamsSchema,
     CreateCollectionParamsSchema, RunQueryParamsSchema,
-    ListTablesParamsSchema
+    ListTablesParamsSchema,
+    maxResultRows
 } from "./types.js";
 
 export class MetabaseMCPServer {
@@ -65,9 +66,10 @@ export class MetabaseMCPServer {
       "get_card",
       {
         title: "Get Metabase Card",
-        description: "Get details of a specific card by ID",
+        description: "Get a card by ID: its SQL or query definition, filters, columns and settings",
         inputSchema: {
           id: GetCardParamsSchema.shape.id,
+          full: GetCardParamsSchema.shape.full,
         },
       },
       async (params) => this.tools.getCard(params as any)
@@ -122,10 +124,12 @@ export class MetabaseMCPServer {
       "run_card_query",
       {
         title: "Run Card Query",
-        description: "Execute a saved card's query and return results",
+        description: `Execute a saved card's query and return up to ${maxResultRows} rows. A large answer comes in pages: when next_offset is present, call again with it as offset`,
         inputSchema: {
           id: RunCardQueryParamsSchema.shape.id,
           parameters: RunCardQueryParamsSchema.shape.parameters,
+          limit: RunCardQueryParamsSchema.shape.limit,
+          offset: RunCardQueryParamsSchema.shape.offset,
         },
       },
       async (params) => this.tools.runCardQuery(params as any)
@@ -145,9 +149,10 @@ export class MetabaseMCPServer {
       "get_dashboard",
       {
         title: "Get Metabase Dashboard",
-        description: "Get details of a specific dashboard including its cards",
+        description: "Get a dashboard by ID: its filters, tabs and the cards on it. Use get_card to read the SQL of one card",
         inputSchema: {
           id: GetDashboardParamsSchema.shape.id,
+          full: GetDashboardParamsSchema.shape.full,
         },
       },
       async (params) => this.tools.getDashboard(params as any)
@@ -250,10 +255,12 @@ export class MetabaseMCPServer {
       "run_query",
       {
         title: "Run SQL Query",
-        description: "Execute a native SQL query against a specific database",
+        description: `Execute a native SQL query against a specific database and return up to ${maxResultRows} rows. Nothing is saved in Metabase. A large answer comes in pages: when next_offset is present, call again with it as offset`,
         inputSchema: {
           database: RunQueryParamsSchema.shape.database,
           query: RunQueryParamsSchema.shape.query,
+          limit: RunQueryParamsSchema.shape.limit,
+          offset: RunQueryParamsSchema.shape.offset,
         },
       },
       async (params) => this.tools.runQuery(params as any)

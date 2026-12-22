@@ -18,6 +18,10 @@ export type ListCardsParams = z.infer<typeof ListCardsParamsSchema>;
 
 export const GetCardParamsSchema = z.object({
   id: z.number().int().positive().describe("Card ID"),
+  full: z
+    .boolean()
+    .optional()
+    .describe("Return the raw Metabase object with all its metadata, which can be very large. Defaults to false"),
 });
 
 export type GetCardParams = z.infer<typeof GetCardParamsSchema>;
@@ -67,9 +71,28 @@ export const DeleteCardParamsSchema = z.object({
 
 export type DeleteCardParams = z.infer<typeof DeleteCardParamsSchema>;
 
+export const maxResultRows = 2000;
+
+const RowLimit = z
+  .number()
+  .int()
+  .positive()
+  .max(maxResultRows)
+  .optional()
+  .describe(`Maximum number of rows to return. Defaults to ${maxResultRows}`);
+
+const RowOffset = z
+  .number()
+  .int()
+  .nonnegative()
+  .optional()
+  .describe("Number of rows to skip. Pass the next_offset of the previous answer to read the rest. The query runs again, so give it a stable ORDER BY");
+
 export const RunCardQueryParamsSchema = z.object({
   id: z.number().int().positive().describe("Card ID"),
   parameters: z.array(z.record(z.unknown())).optional().describe("Query parameters"),
+  limit: RowLimit,
+  offset: RowOffset,
 });
 
 export type RunCardQueryParams = z.infer<typeof RunCardQueryParamsSchema>;
@@ -85,6 +108,10 @@ export type ListDashboardsParams = z.infer<typeof ListDashboardsParamsSchema>;
 
 export const GetDashboardParamsSchema = z.object({
   id: z.number().int().positive().describe("Dashboard ID"),
+  full: z
+    .boolean()
+    .optional()
+    .describe("Return the raw Metabase object with all its metadata, which can be very large. Defaults to false"),
 });
 
 export type GetDashboardParams = z.infer<typeof GetDashboardParamsSchema>;
@@ -142,6 +169,8 @@ export type ListDatabasesParams = z.infer<typeof ListDatabasesParamsSchema>;
 export const RunQueryParamsSchema = z.object({
   database: z.number().int().positive().describe("Database ID"),
   query: z.string().min(1).describe("SQL query to execute"),
+  limit: RowLimit,
+  offset: RowOffset,
 });
 
 export type RunQueryParams = z.infer<typeof RunQueryParamsSchema>;

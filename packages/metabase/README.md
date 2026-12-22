@@ -62,7 +62,7 @@ node dist/index.js
 List all cards (questions/reports). Filter by: all, mine, bookmarked, archived, recent, popular.
 
 ### get_card
-Get full details of a specific card by ID.
+Get a card by ID: its SQL (or query definition), filters, columns and settings. Pass `full: true` for the raw Metabase object.
 
 ### create_card
 Create a new card with a query definition and visualization type (table, bar, line, pie, etc).
@@ -74,13 +74,13 @@ Update a card's name, description, display type, or visualization settings.
 Delete a card by ID.
 
 ### run_card_query
-Execute a saved card's query and return the results (limited to 100 rows).
+Execute a saved card's query and return up to 2,000 rows, the most Metabase returns per query. Optional `limit` and `offset`. An answer holds about 50,000 characters of rows; when more rows are left it has `truncated: true` and a `next_offset` to pass as `offset` in the next call.
 
 ### list_dashboards
 List all dashboards.
 
 ### get_dashboard
-Get dashboard details including its cards and layout.
+Get a dashboard by ID: its filters, tabs, and the id, name and position of each card. Pass `full: true` for the raw Metabase object.
 
 ### create_dashboard
 Create a new empty dashboard.
@@ -101,7 +101,7 @@ Create a new collection to organize cards and dashboards.
 List all databases connected to Metabase.
 
 ### run_query
-Execute a native SQL query against a specific database (limited to 200 rows).
+Execute a native SQL query against a specific database, with the same `limit`, `offset` and paging as `run_card_query`. Nothing is saved in Metabase.
 
 ### list_tables
 List all tables in a specific database.
