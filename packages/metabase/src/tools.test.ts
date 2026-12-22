@@ -528,7 +528,7 @@ describe("MetabaseMCPTools", () => {
       expect(mockClient.runQuery).not.toHaveBeenCalled();
       expect(mockClient.exportQuery).toHaveBeenCalledWith(1, "SELECT 1");
       const { file, rows, complete } = JSON.parse(textOf(result));
-      expect(file).toMatch(/^query-\d{8}T\d{6}\.csv$/);
+      expect(file).toMatch(/^query-\d{8}T\d{9}-[0-9a-f]{4}\.csv$/);
       expect({ rows, complete }).toEqual({ rows: 3, complete: true });
       expect(result.content[1]).toEqual({
         type: "resource",

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { maxResultRows, type McpToolResult } from "./types.js";
 
 type Fields = Record<string, unknown>;
@@ -140,8 +141,8 @@ function csvRows(csv: Buffer): number {
 }
 
 export function csvFile(label: string, csv: Buffer): McpToolResult {
-  const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15);
-  const name = `${label}-${stamp}.csv`;
+  const stamp = new Date().toISOString().replace(/[-:.Z]/g, "");
+  const name = `${label}-${stamp}-${randomUUID().slice(0, 4)}.csv`;
   return {
     content: [
       { type: "text", text: JSON.stringify({ file: name, rows: csvRows(csv), complete: true }) },
