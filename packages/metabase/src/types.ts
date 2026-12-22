@@ -1,11 +1,14 @@
 import { z } from "zod";
 
+export const defaultMaxExportMb = 7;
+
 export const MetabaseConfigSchema = z.object({
   url: z.string().url("Metabase URL is required"),
   apiKey: z.string().min(1, "API key is required"),
+  maxExportMb: z.coerce.number().positive().max(100).default(defaultMaxExportMb),
 });
 
-export type MetabaseConfig = z.infer<typeof MetabaseConfigSchema>;
+export type MetabaseConfig = z.input<typeof MetabaseConfigSchema>;
 
 export const ListCardsParamsSchema = z.object({
   filter: z
@@ -88,11 +91,17 @@ const RowOffset = z
   .optional()
   .describe("Number of rows to skip. Pass the next_offset of the previous answer to read the rest. The query runs again, so give it a stable ORDER BY");
 
+const AsFile = z
+  .boolean()
+  .optional()
+  .describe("Return the complete result, with every row, as a CSV file instead of rows in the text. Use it for a long analysis; limit and offset do not apply");
+
 export const RunCardQueryParamsSchema = z.object({
   id: z.number().int().positive().describe("Card ID"),
   parameters: z.array(z.record(z.unknown())).optional().describe("Query parameters"),
   limit: RowLimit,
   offset: RowOffset,
+  as_file: AsFile,
 });
 
 export type RunCardQueryParams = z.infer<typeof RunCardQueryParamsSchema>;
@@ -171,6 +180,7 @@ export const RunQueryParamsSchema = z.object({
   query: z.string().min(1).describe("SQL query to execute"),
   limit: RowLimit,
   offset: RowOffset,
+  as_file: AsFile,
 });
 
 export type RunQueryParams = z.infer<typeof RunQueryParamsSchema>;
@@ -183,10 +193,10 @@ export type ListTablesParams = z.infer<typeof ListTablesParamsSchema>;
 
 export interface McpToolResult {
   [x: string]: unknown;
-  content: Array<{
-    type: "text";
-    text: string;
-  }>;
+  content: Array<
+    | { type: "text"; text: string }
+    | { type: "resource"; resource: { uri: string; mimeType: string; blob: string } }
+  >;
 }
 
 export class MetabaseMCPError extends Error {

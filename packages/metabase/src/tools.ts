@@ -1,5 +1,5 @@
 import { MetabaseClient } from "./metabase-client.js";
-import { compactCard, compactDashboard, formatRows } from "./format.js";
+import { compactCard, compactDashboard, csvFile, formatRows } from "./format.js";
 import {
     ListCardsParams,
     GetCardParams,
@@ -76,6 +76,9 @@ export class MetabaseMCPTools {
   }
 
   async runCardQuery(params: RunCardQueryParams): Promise<McpToolResult> {
+    if (params.as_file) {
+      return csvFile(`card-${params.id}`, await this.client.exportCard(params.id, params.parameters));
+    }
     const result = await this.client.runCardQuery(params.id, params.parameters);
     return {
       content: [{ type: "text", text: formatRows(result, params) }],
@@ -178,6 +181,9 @@ export class MetabaseMCPTools {
   }
 
   async runQuery(params: RunQueryParams): Promise<McpToolResult> {
+    if (params.as_file) {
+      return csvFile("query", await this.client.exportQuery(params.database, params.query));
+    }
     const result = await this.client.runQuery(params.database, params.query);
     return {
       content: [{ type: "text", text: formatRows(result, params) }],

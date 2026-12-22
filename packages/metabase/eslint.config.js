@@ -24,6 +24,8 @@ export default [
         setInterval: 'readonly',
         clearInterval: 'readonly',
         fetch: 'readonly',
+        Response: 'readonly',
+        ReadableStream: 'readonly',
         URL: 'readonly',
         URLSearchParams: 'readonly',
       },

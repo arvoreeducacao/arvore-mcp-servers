@@ -359,6 +359,75 @@ describe("MetabaseClient", () => {
     });
   });
 
+  describe("exports", () => {
+    it("should export a query as CSV", async () => {
+      mockFetch.mockResolvedValueOnce(new Response("id\n1\n", { headers: { "content-type": "text/csv" } }));
+
+      const csv = await client.exportQuery(1, "SELECT 1");
+
+      expect(csv.toString()).toBe("id\n1\n");
+      expect(mockFetch).toHaveBeenCalledWith(
+        "https://metabase.example.com/api/dataset/csv",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({
+            query: { database: 1, type: "native", native: { query: "SELECT 1" } },
+            format_rows: false,
+          }),
+        })
+      );
+    });
+
+    it("should export a card with its parameters", async () => {
+      mockFetch.mockResolvedValueOnce(new Response("id\n", { headers: { "content-type": "text/csv" } }));
+
+      await client.exportCard(7, [{ id: "p1" }]);
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        "https://metabase.example.com/api/card/7/query/csv",
+        expect.objectContaining({ body: JSON.stringify({ parameters: [{ id: "p1" }], format_rows: false }) })
+      );
+    });
+
+    it("should refuse an answer that is not CSV", async () => {
+      mockFetch.mockResolvedValueOnce(Response.json({ error: "Unknown column", stacktrace: ["x"] }));
+
+      await expect(client.exportQuery(1, "SELECT nope")).rejects.toThrow(
+        "Metabase did not export the result: Unknown column"
+      );
+    });
+
+    it("should follow the configured size limit", async () => {
+      const wide = new MetabaseClient({ url: "https://metabase.example.com", apiKey: "key", maxExportMb: 20 });
+      const csv = "x".repeat(8 * 1024 * 1024);
+      mockFetch.mockImplementation(() =>
+        Promise.resolve(new Response(csv, { headers: { "content-type": "text/csv" } }))
+      );
+
+      await expect(client.exportQuery(1, "SELECT 1")).rejects.toThrow("larger than 7 MB");
+      expect((await wide.exportQuery(1, "SELECT 1")).length).toBe(csv.length);
+      mockFetch.mockReset();
+    });
+
+    it("should stop reading a file that is too large", async () => {
+      const chunk = new Uint8Array(1024 * 1024);
+      const body = new ReadableStream({
+        pull(controller) {
+          controller.enqueue(chunk);
+        },
+      });
+      mockFetch.mockResolvedValueOnce(new Response(body, { headers: { "content-type": "text/csv" } }));
+
+      await expect(client.exportQuery(1, "SELECT 1")).rejects.toThrow("larger than 7 MB");
+    });
+  });
+
+  it("should keep only the message of a failed query", async () => {
+    mockErrorResponse(400, JSON.stringify({ error: "Unknown column", stacktrace: ["x".repeat(20_000)] }));
+
+    await expect(client.runQuery(1, "SELECT nope")).rejects.toThrow(/^Metabase API error \(400\): Unknown column$/);
+  });
+
   describe("listTables", () => {
     it("should list tables for a database", async () => {
       const metadata = { tables: [{ id: 1, name: "users", schema: "public" }] };

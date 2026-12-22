@@ -1,4 +1,4 @@
-import { maxResultRows } from "./types.js";
+import { maxResultRows, type McpToolResult } from "./types.js";
 
 type Fields = Record<string, unknown>;
 
@@ -109,7 +109,7 @@ export function formatRows(result: unknown, page: { limit?: number; offset?: num
       ? [`This row alone has ${chars - 1} characters and may be cut by the client. Select fewer columns, or shorten the long ones in the SQL.`]
       : []),
     ...(cappedByMetabase
-      ? [`Metabase stopped at ${all.length} rows. To read past them, filter, aggregate, or use LIMIT and OFFSET in the SQL.`]
+      ? [`Metabase stopped at ${all.length} rows. To get every row, call again with as_file set to true, or aggregate in the SQL.`]
       : []),
   ];
   const head = JSON.stringify({
@@ -123,4 +123,32 @@ export function formatRows(result: unknown, page: { limit?: number; offset?: num
     columns: list(data.cols)?.map(columnName),
   });
   return `${head.slice(0, -1)},"rows":[\n${lines.join(",\n")}\n]}`;
+}
+
+function csvRows(csv: Buffer): number {
+  let lines = 0;
+  let quoted = false;
+  let pending = false;
+  for (const byte of csv) {
+    if (byte === 0x22) quoted = !quoted;
+    if (byte === 0x0a && !quoted) {
+      lines += 1;
+      pending = false;
+    } else pending = true;
+  }
+  return Math.max(0, lines + (pending ? 1 : 0) - 1);
+}
+
+export function csvFile(label: string, csv: Buffer): McpToolResult {
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15);
+  const name = `${label}-${stamp}.csv`;
+  return {
+    content: [
+      { type: "text", text: JSON.stringify({ file: name, rows: csvRows(csv), complete: true }) },
+      {
+        type: "resource",
+        resource: { uri: `metabase://exports/${name}`, mimeType: "text/csv", blob: csv.toString("base64") },
+      },
+    ],
+  };
 }

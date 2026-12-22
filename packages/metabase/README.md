@@ -25,6 +25,14 @@ export METABASE_URL="https://your-metabase-instance.com"
 export METABASE_API_KEY="your-metabase-api-key"
 ```
 
+Optional:
+
+```bash
+export METABASE_MAX_EXPORT_MB="7"
+```
+
+`METABASE_MAX_EXPORT_MB` is the largest CSV file that `as_file` returns. The default, 7, keeps the message under the 10 MB that MCP clients read over stdio by default. Raise it only when your client also raises its `maxBufferSize`: a larger message closes the connection.
+
 ### Getting an API Key
 
 1. Go to your Metabase instance
@@ -74,7 +82,7 @@ Update a card's name, description, display type, or visualization settings.
 Delete a card by ID.
 
 ### run_card_query
-Execute a saved card's query and return up to 2,000 rows, the most Metabase returns per query. Optional `limit` and `offset`. An answer holds about 50,000 characters of rows; when more rows are left it has `truncated: true` and a `next_offset` to pass as `offset` in the next call.
+Execute a saved card's query and return up to 2,000 rows, the most Metabase returns per query. Optional `limit` and `offset`. An answer holds about 50,000 characters of rows; when more rows are left it has `truncated: true` and a `next_offset` to pass as `offset` in the next call. With `as_file: true` the complete result, with every row, comes back as an embedded CSV resource, up to the size limit below.
 
 ### list_dashboards
 List all dashboards.
@@ -101,7 +109,7 @@ Create a new collection to organize cards and dashboards.
 List all databases connected to Metabase.
 
 ### run_query
-Execute a native SQL query against a specific database, with the same `limit`, `offset` and paging as `run_card_query`. Nothing is saved in Metabase.
+Execute a native SQL query against a specific database, with the same `limit`, `offset`, `as_file` and paging as `run_card_query`. Nothing is saved in Metabase.
 
 ### list_tables
 List all tables in a specific database.

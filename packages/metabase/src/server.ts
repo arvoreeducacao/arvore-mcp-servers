@@ -44,6 +44,7 @@ export class MetabaseMCPServer {
     const config = MetabaseConfigSchema.parse({
       url: process.env.METABASE_URL || "",
       apiKey: process.env.METABASE_API_KEY || "",
+      maxExportMb: process.env.METABASE_MAX_EXPORT_MB || undefined,
     });
 
     return new MetabaseMCPServer(config);
@@ -124,12 +125,13 @@ export class MetabaseMCPServer {
       "run_card_query",
       {
         title: "Run Card Query",
-        description: `Execute a saved card's query and return up to ${maxResultRows} rows. A large answer comes in pages: when next_offset is present, call again with it as offset`,
+        description: `Execute a saved card's query and return up to ${maxResultRows} rows. A large answer comes in pages: when next_offset is present, call again with it as offset. For every row, past that limit, set as_file`,
         inputSchema: {
           id: RunCardQueryParamsSchema.shape.id,
           parameters: RunCardQueryParamsSchema.shape.parameters,
           limit: RunCardQueryParamsSchema.shape.limit,
           offset: RunCardQueryParamsSchema.shape.offset,
+          as_file: RunCardQueryParamsSchema.shape.as_file,
         },
       },
       async (params) => this.tools.runCardQuery(params as any)
@@ -255,12 +257,13 @@ export class MetabaseMCPServer {
       "run_query",
       {
         title: "Run SQL Query",
-        description: `Execute a native SQL query against a specific database and return up to ${maxResultRows} rows. Nothing is saved in Metabase. A large answer comes in pages: when next_offset is present, call again with it as offset`,
+        description: `Execute a native SQL query against a specific database and return up to ${maxResultRows} rows. Nothing is saved in Metabase. A large answer comes in pages: when next_offset is present, call again with it as offset. For every row, past that limit, set as_file`,
         inputSchema: {
           database: RunQueryParamsSchema.shape.database,
           query: RunQueryParamsSchema.shape.query,
           limit: RunQueryParamsSchema.shape.limit,
           offset: RunQueryParamsSchema.shape.offset,
+          as_file: RunQueryParamsSchema.shape.as_file,
         },
       },
       async (params) => this.tools.runQuery(params as any)
