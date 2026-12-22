@@ -457,6 +457,23 @@ describe("MetabaseMCPTools", () => {
       expect(read).toEqual(rows);
     });
 
+    it("should warn when a single row is larger than one answer", async () => {
+      mockClient.runQuery.mockResolvedValue({
+        row_count: 2,
+        status: "completed",
+        data: { rows: [["x".repeat(70_000)], ["short"]], cols: [{ name: "text" }] },
+      });
+
+      const first = (await tools.runQuery({ database: 1, query: "SELECT 1" })).content[0].text;
+      const second = JSON.parse((await tools.runQuery({ database: 1, query: "SELECT 1", offset: 1 })).content[0].text);
+
+      expect(first.indexOf("may be cut by the client")).toBeGreaterThan(0);
+      expect(first.indexOf("may be cut by the client")).toBeLessThan(first.indexOf('"rows"'));
+      expect(JSON.parse(first)).toMatchObject({ returned_rows: 1, next_offset: 1 });
+      expect(second.rows).toEqual([["short"]]);
+      expect(second.note).toBeUndefined();
+    });
+
     it("should respect the limit and point to the next page", async () => {
       mockClient.runQuery.mockResolvedValue({
         row_count: 5,

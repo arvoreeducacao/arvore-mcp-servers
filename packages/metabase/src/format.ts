@@ -96,7 +96,7 @@ export function formatRows(result: unknown, page: { limit?: number; offset?: num
   let chars = 0;
   for (const row of wanted) {
     const line = JSON.stringify(row);
-    if (lines.length > 0 && chars + line.length > maxRowChars) break;
+    if (lines.length > 0 && chars + line.length + 1 > maxRowChars) break;
     lines.push(line);
     chars += line.length + 1;
   }
@@ -104,6 +104,14 @@ export function formatRows(result: unknown, page: { limit?: number; offset?: num
   const next = offset + lines.length;
   const moreHere = next < all.length;
   const cappedByMetabase = data.rows_truncated !== undefined && data.rows_truncated !== null;
+  const notes = [
+    ...(chars > maxRowChars + 1
+      ? [`This row alone has ${chars - 1} characters and may be cut by the client. Select fewer columns, or shorten the long ones in the SQL.`]
+      : []),
+    ...(cappedByMetabase
+      ? [`Metabase stopped at ${all.length} rows. To read past them, filter, aggregate, or use LIMIT and OFFSET in the SQL.`]
+      : []),
+  ];
   const head = JSON.stringify({
     row_count: answer.row_count,
     status: answer.status,
@@ -111,9 +119,7 @@ export function formatRows(result: unknown, page: { limit?: number; offset?: num
     returned_rows: lines.length,
     truncated: moreHere || cappedByMetabase,
     ...(moreHere ? { next_offset: next } : {}),
-    ...(cappedByMetabase
-      ? { note: `Metabase stopped at ${all.length} rows. To read past them, filter, aggregate, or use LIMIT and OFFSET in the SQL.` }
-      : {}),
+    ...(notes.length > 0 ? { note: notes.join(" ") } : {}),
     columns: list(data.cols)?.map(columnName),
   });
   return `${head.slice(0, -1)},"rows":[\n${lines.join(",\n")}\n]}`;
