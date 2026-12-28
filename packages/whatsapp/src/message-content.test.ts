@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseContent } from "./message-content.js";
+import { attachedMedia, parseContent } from "./message-content.js";
 
 describe("parseContent", () => {
   it("reads plain and extended text", () => {
@@ -56,6 +56,118 @@ describe("parseContent", () => {
     ).toBe("[poll] Reunião?: Sim / Não");
   });
 
+  it("reads menus with buttons and lists", () => {
+    expect(
+      parseContent({
+        buttonsMessage: {
+          contentText: "Talk to an agent now?",
+          footerText: "Support",
+          buttons: [{ buttonText: { displayText: "Yes" } }, { buttonText: { displayText: "Not now" } }],
+        },
+      })?.body
+    ).toBe("Talk to an agent now?\nSupport\n[options] Yes / Not now");
+    expect(
+      parseContent({
+        listMessage: {
+          title: "Menu",
+          description: "Pick a subject",
+          buttonText: "See options",
+          sections: [{ rows: [{ title: "Billing", description: "invoices" }] }, { rows: [{ title: "Other" }] }],
+        },
+      })?.body
+    ).toBe("Menu\nPick a subject\n[options] Billing (invoices) / Other");
+  });
+
+  it("reads hydrated templates", () => {
+    expect(
+      parseContent({
+        templateMessage: {
+          hydratedTemplate: {
+            hydratedTitleText: "Order 12",
+            hydratedContentText: "It is on the way",
+            hydratedButtons: [
+              { quickReplyButton: { displayText: "Thanks" } },
+              { urlButton: { displayText: "Track", url: "https://example.com/12" } },
+              { callButton: { displayText: "Call", phoneNumber: "+15550100" } },
+            ],
+          },
+        },
+      })?.body
+    ).toBe("Order 12\nIt is on the way\n[options] Thanks / Track (https://example.com/12) / Call (+15550100)");
+  });
+
+  it("reads interactive messages, their lists and their carousels", () => {
+    expect(
+      parseContent({
+        viewOnceMessage: {
+          message: {
+            interactiveMessage: {
+              header: { title: "Plan" },
+              body: { text: "Which one?" },
+              nativeFlowMessage: {
+                buttons: [
+                  { name: "quick_reply", buttonParamsJson: '{"display_text":"Family","id":"1"}' },
+                  { name: "cta_copy", buttonParamsJson: '{"display_text":"Copy code","copy_code":"123"}' },
+                  {
+                    name: "single_select",
+                    buttonParamsJson: '{"title":"More","sections":[{"rows":[{"title":"Company","id":"2"},null]},null]}',
+                  },
+                  { name: "send_location", buttonParamsJson: "not json" },
+                ],
+              },
+            },
+          },
+        },
+      })?.body
+    ).toBe("Plan\nWhich one?\n[options] Family / Copy code (123) / Company / send_location");
+    expect(
+      parseContent({
+        templateMessage: {
+          interactiveMessageTemplate: {
+            body: { text: "Offers" },
+            carouselMessage: {
+              cards: [
+                {
+                  body: { text: "Card one" },
+                  nativeFlowMessage: { buttons: [{ name: "quick_reply", buttonParamsJson: '{"display_text":"Pick"}' }] },
+                },
+              ],
+            },
+          },
+        },
+      })?.body
+    ).toBe("Offers\nCard one\n[options] Pick");
+  });
+
+  it("reads the answer picked in an interactive message", () => {
+    expect(parseContent({ interactiveResponseMessage: { body: { text: "Family" } } })?.body).toBe("Family");
+  });
+
+  it("keeps the file that comes with a menu", () => {
+    const documentMessage = { mimetype: "application/pdf", fileName: "invoice.pdf" };
+    const messages = [
+      { interactiveMessage: { header: { documentMessage }, body: { text: "Your invoice" } } },
+      { buttonsMessage: { documentMessage, contentText: "Your invoice" } },
+      { templateMessage: { hydratedTemplate: { documentMessage, hydratedContentText: "Your invoice" } } },
+      {
+        interactiveMessage: {
+          body: { text: "Your invoice" },
+          carouselMessage: { cards: [{ header: { title: "" } }, { header: { documentMessage } }] },
+        },
+      },
+    ];
+    for (const message of messages) {
+      expect(parseContent(message)).toMatchObject({
+        body: "[document] invoice.pdf — Your invoice",
+        mediaType: "document",
+        mediaMimetype: "application/pdf",
+      });
+      expect(attachedMedia(message)).toEqual({ documentMessage });
+    }
+    expect(attachedMedia({ documentMessage })).toBeNull();
+    expect(attachedMedia({ interactiveMessage: { body: { text: "No file" } } })).toBeNull();
+  });
+
   it("keeps the id of the quoted message", () => {
     const parsed = parseContent({
       extendedTextMessage: { text: "isso", contextInfo: { stanzaId: "ABC123" } },
@@ -67,6 +179,7 @@ describe("parseContent", () => {
     expect(parseContent({ reactionMessage: { text: "👍" } })).toBeNull();
     expect(parseContent({ protocolMessage: { type: 0 } })).toBeNull();
     expect(parseContent({ conversation: "" })).toBeNull();
+    expect(parseContent({ buttonsMessage: { buttons: [] } })).toBeNull();
     expect(parseContent(null)).toBeNull();
   });
 });
