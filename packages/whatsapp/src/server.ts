@@ -149,7 +149,7 @@ export class WhatsAppMcpServer {
     const server = new McpServer(
       {
         name: "whatsapp-mcp-server",
-        version: "0.4.0",
+        version: "0.4.1",
       },
       { instructions: SERVER_INSTRUCTIONS, maxToolInputElements: 10_000 }
     );

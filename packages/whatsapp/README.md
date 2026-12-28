@@ -7,7 +7,7 @@ WhatsApp MCP server using [Baileys](https://github.com/WhiskeySockets/Baileys). 
 - Pairs a phone via QR code (one device, single user, multi-device protocol). The QR comes back as an image inside the chat.
 - Holds the WhatsApp connection in one background process per machine. Every agent session talks to it, so sessions never kick each other off, and messages keep being stored after the last session closes.
 - Stores the recent history WhatsApp sends on pairing, then every new message, in a local SQLite database.
-- Reads every kind of message: text, disappearing and view-once messages, media captions, documents, locations, contacts, polls, edits and deletions.
+- Reads every kind of message: text, disappearing and view-once messages, media captions, documents, locations, contacts, polls, menus with buttons or lists, edits and deletions.
 - Knows groups by name and who said what inside them, and merges a person's `@lid` chat into their phone-number chat.
 - Searches with filters (text without accents, chat, sender, direction, date) and shows the conversation around each match.
 - Downloads received media; images come back inline so the agent can look at them.

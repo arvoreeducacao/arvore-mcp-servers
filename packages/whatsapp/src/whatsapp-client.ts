@@ -25,7 +25,7 @@ import {
 } from "baileys";
 import pino from "pino";
 import { MessageStore, type Direction } from "./db.js";
-import { parseContent } from "./message-content.js";
+import { attachedMedia, parseContent } from "./message-content.js";
 import { renderQrToAsciiString, renderQrToDataUrl, renderQrToPng, renderQrToTerminal } from "./qr.js";
 import { getAuthDir, getDataRoot, getQrPngPath } from "./paths.js";
 import { stripJidSuffix, toJid } from "./jid.js";
@@ -414,7 +414,8 @@ export class WhatsAppClient {
       );
     }
 
-    const waMessage = JSON.parse(raw, BufferJSON.reviver) as WAMessage;
+    const stored = JSON.parse(raw, BufferJSON.reviver) as WAMessage;
+    const waMessage: WAMessage = { ...stored, message: attachedMedia(stored.message) ?? stored.message };
     const sock = this.sock;
     const buffer = await downloadMediaMessage(
       waMessage,
