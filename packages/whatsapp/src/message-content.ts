@@ -53,8 +53,7 @@ export function attachedMedia(raw: WAMessageContent | null | undefined): WAMessa
     content.buttonsMessage ??
     template?.hydratedTemplate ??
     template?.hydratedFourRowTemplate ??
-    template?.interactiveMessageTemplate?.header ??
-    content.interactiveMessage?.header;
+    interactiveAttachments(template?.interactiveMessageTemplate ?? content.interactiveMessage);
 
   if (holder?.documentMessage) return { documentMessage: holder.documentMessage };
   if (holder?.imageMessage) return { imageMessage: holder.imageMessage };
@@ -180,8 +179,13 @@ function interactiveMenu(message: proto.Message.IInteractiveMessage | null | und
       ...(message?.nativeFlowMessage?.buttons ?? []).flatMap(nativeFlowLabels),
       ...cards.flatMap((card) => card.options),
     ],
-    attachments: message?.header,
+    attachments: interactiveAttachments(message),
   };
+}
+
+function interactiveAttachments(message: proto.Message.IInteractiveMessage | null | undefined): Attachments | undefined {
+  const headers = [message?.header, ...(message?.carouselMessage?.cards ?? []).map((card) => card.header)];
+  return headers.find((header) => header?.documentMessage || header?.imageMessage || header?.videoMessage) ?? undefined;
 }
 
 function nativeFlowLabels(button: proto.Message.InteractiveMessage.NativeFlowMessage.INativeFlowButton): string[] {

@@ -149,6 +149,12 @@ describe("parseContent", () => {
       { interactiveMessage: { header: { documentMessage }, body: { text: "Your invoice" } } },
       { buttonsMessage: { documentMessage, contentText: "Your invoice" } },
       { templateMessage: { hydratedTemplate: { documentMessage, hydratedContentText: "Your invoice" } } },
+      {
+        interactiveMessage: {
+          body: { text: "Your invoice" },
+          carouselMessage: { cards: [{ header: { title: "" } }, { header: { documentMessage } }] },
+        },
+      },
     ];
     for (const message of messages) {
       expect(parseContent(message)).toMatchObject({
