@@ -202,11 +202,18 @@ export class MessageStore {
         .prepare(
           `UPDATE messages SET
              raw = COALESCE(@raw, raw),
+             body = CASE WHEN edited_at IS NULL AND body LIKE '[contact%' THEN @body ELSE body END,
              sender_jid = COALESCE(sender_jid, @senderJid),
              push_name = COALESCE(push_name, @pushName)
            WHERE id = @id`
         )
         .run(row);
+      this.db
+        .prepare(
+          `UPDATE chats SET last_message_body = @preview
+           WHERE jid = @jid AND last_message_at = @timestamp AND last_message_body LIKE '[contact%'`
+        )
+        .run({ jid: msg.jid, timestamp: msg.timestamp, preview: truncate(msg.body, 200) });
       return;
     }
 

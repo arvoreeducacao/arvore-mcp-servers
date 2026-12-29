@@ -7,7 +7,7 @@ WhatsApp MCP server using [Baileys](https://github.com/WhiskeySockets/Baileys). 
 - Pairs a phone via QR code (one device, single user, multi-device protocol). The QR comes back as an image inside the chat.
 - Holds the WhatsApp connection in one background process per machine. Every agent session talks to it, so sessions never kick each other off, and messages keep being stored after the last session closes.
 - Stores the recent history WhatsApp sends on pairing, then every new message, in a local SQLite database.
-- Reads every kind of message: text, disappearing and view-once messages, media captions, documents, locations, contacts, polls, menus with buttons or lists, edits and deletions.
+- Reads every kind of message: text, disappearing and view-once messages, media captions, documents, locations, contacts with their phone numbers, polls, menus with buttons or lists, edits and deletions.
 - Knows groups by name and who said what inside them, and merges a person's `@lid` chat into their phone-number chat.
 - Searches with filters (text without accents, chat, sender, direction, date) and shows the conversation around each match.
 - Downloads received media; images come back inline so the agent can look at them.
@@ -44,7 +44,7 @@ The agent can also call `qr_code` to retrieve the pairing QR in `ascii`, `png` (
 | `search_contacts` | Contact lookup by saved name, push name, phone, JID, or LID. |
 | `get_contact` | One person at a glance: contact, direct chat, shared groups with their activity in each, and the last message exchanged. |
 | `resolve_jid` | Validate a phone number against WhatsApp and return its canonical JID. |
-| `fetch_history` | Ask the phone for messages older than the oldest stored one in a chat. |
+| `fetch_history` | Ask the phone for messages older than the oldest stored one in a chat, or, with `beforeMessageId`, for the ones right before a given message. |
 | `history_status` | What the last history chunk from WhatsApp brought. |
 | `send_text` | Send a text message. Supports replies via `quotedMessageId`. Brazilian numbers are normalized automatically. |
 | `send_media` | Send image, audio, video, or document via `filePath` (absolute path on disk) or `base64`. Audio goes as a voice note, re-encoded to Opus with ffmpeg. |

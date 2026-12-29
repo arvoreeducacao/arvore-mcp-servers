@@ -126,7 +126,14 @@ export const FetchHistoryParamsSchema = z.object({
     .max(500)
     .optional()
     .default(50)
-    .describe("How many messages older than the oldest stored one to request"),
+    .describe("How many messages older than the anchor to request"),
+  beforeMessageId: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Anchor on this stored message instead of the oldest one, to receive again the messages right before it (for example, a shared contact that was stored without its phone number)"
+    ),
 });
 
 export const SearchMessagesParamsSchema = z.object({

@@ -795,9 +795,12 @@ export class WhatsAppClient {
     });
   }
 
-  async fetchHistory(jid: string, count: number): Promise<FetchHistoryResult> {
+  async fetchHistory(jid: string, count: number, beforeMessageId?: string): Promise<FetchHistoryResult> {
     const sock = this.requireSocket();
-    const anchor = this.store.oldestMessage(jid);
+    const anchor = beforeMessageId ? this.store.findMessage(beforeMessageId) : this.store.oldestMessage(jid);
+    if (beforeMessageId && anchor?.chat !== jid) {
+      throw new Error(`Message ${beforeMessageId} is not stored in chat ${jid}.`);
+    }
     if (!anchor) {
       throw new Error(
         `No stored message for ${jid} to anchor the request. WhatsApp only serves history older than a message you already have — send or receive one in this chat first.`

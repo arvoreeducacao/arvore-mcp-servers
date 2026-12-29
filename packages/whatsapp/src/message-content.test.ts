@@ -56,6 +56,36 @@ describe("parseContent", () => {
     ).toBe("[poll] Reunião?: Sim / Não");
   });
 
+  it("keeps the phone numbers of shared contacts", () => {
+    const vcard = (...lines: string[]) => ["BEGIN:VCARD", "VERSION:3.0", ...lines, "END:VCARD"].join("\n");
+    expect(
+      parseContent({
+        contactMessage: {
+          displayName: "Ana",
+          vcard: vcard("FN:Ana", "item1.TEL;waid=5511987654321:+55 11 98765-4321", "item1.X-ABLabel:Mobile"),
+        },
+      })?.body
+    ).toBe("[contact] Ana (+5511987654321)");
+    expect(
+      parseContent({
+        contactsArrayMessage: {
+          contacts: [
+            {
+              displayName: "Bia",
+              vcard: vcard(
+                "TEL;type=CELL;waid=5511912345678:+55 11 91234-5678",
+                "TEL;type=HOME;waid=5511912345678:+55 11 91234-5678",
+                "TEL;type=WORK:+55 11 3333-4444"
+              ),
+            },
+            { displayName: "No phone", vcard: vcard("FN:No phone") },
+            { vcard: "BEGIN:VCARD\r\nTEL;type=CELL;wa\r\n id=15550100:+1 555 0100\r\nEND:VCARD" },
+          ],
+        },
+      })?.body
+    ).toBe("[contacts] Bia (+5511912345678 / +55 11 3333-4444), No phone, +15550100");
+  });
+
   it("reads menus with buttons and lists", () => {
     expect(
       parseContent({

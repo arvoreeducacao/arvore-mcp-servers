@@ -97,12 +97,10 @@ function describe(type: keyof WAMessageContent, content: WAMessageContent): Desc
     case "liveLocationMessage":
       return text(`[live location] ${coordinates(content.liveLocationMessage)}`.trim());
     case "contactMessage":
-      return text(`[contact] ${content.contactMessage?.displayName ?? ""}`.trim());
+      return text(`[contact] ${contactLabel(content.contactMessage) ?? ""}`.trim());
     case "contactsArrayMessage": {
-      const names = (content.contactsArrayMessage?.contacts ?? [])
-        .map((contact) => contact.displayName)
-        .filter(Boolean);
-      return text(`[contacts] ${names.join(", ")}`.trim());
+      const contacts = labels(content.contactsArrayMessage?.contacts, contactLabel);
+      return text(`[contacts] ${contacts.join(", ")}`.trim());
     }
     case "pollCreationMessage":
     case "pollCreationMessageV2":
@@ -219,6 +217,23 @@ function templateButtonLabel(button: proto.IHydratedTemplateButton): string | nu
 
 function rowLabel(row: proto.Message.ListMessage.IRow): string | null {
   return withDetail(row.title, row.description);
+}
+
+function contactLabel(contact: proto.Message.IContactMessage | null | undefined): string | null {
+  const phones = vcardPhones(contact?.vcard).join(" / ");
+  return withDetail(contact?.displayName, phones) ?? (phones || null);
+}
+
+function vcardPhones(vcard: string | null | undefined): string[] {
+  const lines = (vcard ?? "").replace(/\r?\n[ \t]/g, "").split(/\r?\n/);
+  const phones = lines.flatMap((line) => {
+    const [, params, value] = /^(?:[\w-]+\.)?TEL([^:]*):(.*)$/i.exec(line) ?? [];
+    if (value === undefined) return [];
+    const whatsappId = /;waid=(\d+)/i.exec(params)?.[1];
+    const phone = whatsappId ? `+${whatsappId}` : value.replace(/^tel:/i, "").trim();
+    return phone ? [phone] : [];
+  });
+  return [...new Set(phones)];
 }
 
 function withDetail(label: unknown, detail: unknown): string | null {
