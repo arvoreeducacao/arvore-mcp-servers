@@ -126,13 +126,16 @@ describe("MessageStore", () => {
   });
 
   it("completes a shared contact when WhatsApp sends it again, and nothing else", () => {
-    store.saveMessage(message({ id: "contact", body: "[contact] Bia" }));
-    store.saveMessage(message({ id: "text", body: "oi" }));
-    store.saveMessage(message({ id: "contact", body: "[contact] Bia (+5511912345678)" }));
-    store.saveMessage(message({ id: "text", body: "outro" }));
+    const contact = message({ id: "contact", body: "[contact] Bia", timestamp: 300 });
+    const text = message({ id: "text", body: "oi", timestamp: 200 });
+    store.saveMessage(text);
+    store.saveMessage(contact);
+    store.saveMessage({ ...text, body: "outro" });
+    store.saveMessage({ ...contact, body: "[contact] Bia (+5511912345678)" });
 
     expect(store.findMessage("contact")?.body).toBe("[contact] Bia (+5511912345678)");
     expect(store.findMessage("text")?.body).toBe("oi");
+    expect(store.listChats({ limit: 10, offset: 0 })[0].lastMessageBody).toBe("[contact] Bia (+5511912345678)");
   });
 
   it("applies edits and deletions", () => {
