@@ -442,13 +442,13 @@ export class WhatsAppMcpServer {
       {
         title: "Fetch History",
         description:
-          "Ask WhatsApp for messages older than the oldest one already stored for a chat. Requires at least one stored message in that chat to anchor the request. Answers asynchronously: wait a few seconds, then call get_messages.",
+          "Ask WhatsApp for messages older than the oldest one already stored for a chat. Requires at least one stored message in that chat to anchor the request; pass beforeMessageId to anchor on a newer one and receive again what came before it. Answers asynchronously: wait a few seconds, then call get_messages.",
         inputSchema: FetchHistoryParamsSchema.shape,
         annotations: READ_ONLY,
       },
       async (params) => {
         const args = FetchHistoryParamsSchema.parse(params);
-        return jsonResponse(await client.fetchHistory(args.jid, args.count));
+        return jsonResponse(await client.fetchHistory(args.jid, args.count, args.beforeMessageId));
       }
     );
 

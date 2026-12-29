@@ -202,6 +202,7 @@ export class MessageStore {
         .prepare(
           `UPDATE messages SET
              raw = COALESCE(@raw, raw),
+             body = CASE WHEN edited_at IS NULL AND body LIKE '[contact%' THEN @body ELSE body END,
              sender_jid = COALESCE(sender_jid, @senderJid),
              push_name = COALESCE(push_name, @pushName)
            WHERE id = @id`
