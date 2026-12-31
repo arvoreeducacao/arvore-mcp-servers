@@ -2,7 +2,7 @@
 
 A collection of Model Context Protocol (MCP) servers developed by Arvore for seamless integration with AI assistants like Claude.
 
-[![CI](https://github.com/arvoreeducacao/arvore-mcp-servers/actions/workflows/ci.yml/badge.svg)](https://github.com/arvoreeducacao/arvore-mcp-servers/actions/workflows/ci.yml)
+[![CI](https://github.com/arvoreeducacao-oss/arvore-mcp-servers/actions/workflows/ci.yml/badge.svg)](https://github.com/arvoreeducacao-oss/arvore-mcp-servers/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 ## 📦 Packages
@@ -408,7 +408,7 @@ Drive a single WhatsApp account from your AI agent using [Baileys](https://githu
 
 ### [@arvoretech/leaf-mcp](./packages/leaf)
 
-Read-only access to [Leaf](https://github.com/arvoreeducacao/leaf), Arvore's collaborative document editor.
+Read-only access to [Leaf](https://github.com/arvoreeducacao-oss/leaf), Arvore's collaborative document editor.
 
 **Features:**
 
@@ -672,7 +672,7 @@ Add to your Claude Desktop configuration file:
 ### Setup
 
 ```bash
-git clone https://github.com/arvoreeducacao/arvore-mcp-servers.git
+git clone https://github.com/arvoreeducacao-oss/arvore-mcp-servers.git
 cd mcp-servers
 pnpm install
 ```

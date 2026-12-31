@@ -36,7 +36,7 @@ export class GupyMCPServer {
 
     this.server = new McpServer({
       name: "gupy-mcp-server",
-      version: "1.2.0",
+      version: "1.2.1",
     });
 
     const client = new GupyClient(apiToken, baseUrl);
