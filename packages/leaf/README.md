@@ -8,7 +8,7 @@
 > OAuth 2.1 com login e consentimento no Leaf, e cada tool rodando com a ACL da
 > pessoa que autorizou. Veja a seção "MCP" do README do repositório `leaf`.
 
-MCP server for [Leaf](https://github.com/arvoreeducacao/leaf), Arvore's collaborative document editor: search and read documents as markdown, browse Notion-style databases, organizations and comment threads — plus a small, fenced write surface (create pages, append/replace markdown, manage the organization invite link).
+MCP server for [Leaf](https://github.com/arvoreeducacao-oss/leaf), Arvore's collaborative document editor: search and read documents as markdown, browse Notion-style databases, organizations and comment threads — plus a small, fenced write surface (create pages, append/replace markdown, manage the organization invite link).
 
 ## Tools
 
