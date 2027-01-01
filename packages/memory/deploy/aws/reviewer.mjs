@@ -445,7 +445,9 @@ function buildIndex(entries, limits = DEFAULT_LIMITS, write = indexLine) {
       loose.push(entry);
       continue;
     }
-    byTopic.set(entry.topic, [...byTopic.get(entry.topic) ?? [], entry]);
+    const grouped = byTopic.get(entry.topic);
+    if (grouped) grouped.push(entry);
+    else byTopic.set(entry.topic, [entry]);
   }
   const names = [...byTopic.keys()].sort(byText);
   const topics = new Map(names.map((name) => [name, join(group(name, byTopic.get(name) ?? [], indexLine))]));

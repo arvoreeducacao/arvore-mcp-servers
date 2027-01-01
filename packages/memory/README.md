@@ -258,13 +258,13 @@ memory-mcp --help
 | Variable | Default | Meaning |
 |---|---|---|
 | `MEMORY_PERSONAL_DIR` | `~/.memory-mcp/personal` | Personal drawer |
-| `MEMORY_TEAM_URL` | none | `s3://bucket[/prefix]` or `file:///absolute/path`. Without it there is no team drawer |
+| `MEMORY_TEAM_URL` | none | `s3://bucket` or `file:///absolute/path`. Without it there is no team drawer |
 | `MEMORY_CACHE_DIR` | `$XDG_CACHE_HOME/memory-mcp` or `~/.cache/memory-mcp` | Local mirror of the team drawer |
 | `MEMORY_AWS_PROFILE` | the default AWS chain | Profile to sign in with |
 | `MEMORY_AWS_REGION` | `AWS_REGION`, then `AWS_DEFAULT_REGION`, then `us-east-1` | Region of the bucket |
 | `MEMORY_AUTHOR` | AWS session name, or OS user for `file://` | Only for `file://` and robots |
 
-The module puts the drawer at the root of the bucket, so use `s3://<bucket>` with it.
+The drawer sits at the root of the bucket, because the review function and its permissions look there.
 
 ### Without a sign-in or a network
 

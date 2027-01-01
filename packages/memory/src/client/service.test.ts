@@ -47,11 +47,8 @@ describe("settings", () => {
     expect(loadConfig({}, "/home/jane").personalDir).toBe("/home/jane/.memory-mcp/personal");
     expect(() => loadConfig({ MEMORY_PERSONAL_DIR: "relative" }, "/home/jane")).toThrow();
     expect(() => parseTeamUrl("https://example.com")).toThrow();
-    expect(() => parseTeamUrl("s3://bucket/a/../b")).toThrow();
-    expect(parseTeamUrl("s3://example-bucket/some/prefix/")).toMatchObject({
-      bucket: "example-bucket",
-      prefix: "some/prefix/",
-    });
+    expect(() => parseTeamUrl("s3://example-bucket/some/prefix")).toThrow();
+    expect(parseTeamUrl("s3://example-bucket")).toEqual(parseTeamUrl("s3://example-bucket/"));
   });
 });
 

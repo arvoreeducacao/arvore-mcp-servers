@@ -3,7 +3,7 @@ import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export type TeamLocation =
-  | { kind: "s3"; url: string; bucket: string; prefix: string }
+  | { kind: "s3"; url: string; bucket: string }
   | { kind: "file"; url: string; root: string };
 
 export interface Config {
@@ -29,20 +29,13 @@ function directory(value: string, name: string, home: string): string {
 }
 
 export function parseTeamUrl(url: string): TeamLocation {
-  const s3 = /^s3:\/\/([a-z0-9][a-z0-9.-]{1,61}[a-z0-9])(?:\/(.*))?$/.exec(url);
-  if (s3) {
-    const segments = (s3[2] ?? "").split("/").filter(Boolean);
-    if (segments.some((segment) => !/^[A-Za-z0-9._=-]+$/.test(segment) || /^\.\.?$/.test(segment))) {
-      throw new ConfigError("MEMORY_TEAM_URL has a prefix with characters that are not allowed");
-    }
-    const prefix = segments.length ? `${segments.join("/")}/` : "";
-    return { kind: "s3", url: `s3://${s3[1]}/${prefix}`, bucket: s3[1], prefix };
-  }
+  const bucket = /^s3:\/\/([a-z0-9][a-z0-9.-]{1,61}[a-z0-9])\/?$/.exec(url)?.[1];
+  if (bucket) return { kind: "s3", url: `s3://${bucket}/`, bucket };
   if (url.startsWith("file:///")) {
     const root = resolve(fileURLToPath(url));
     return { kind: "file", url: `file://${root}`, root };
   }
-  throw new ConfigError("MEMORY_TEAM_URL must be s3://bucket[/prefix] or file:///absolute/path");
+  throw new ConfigError("MEMORY_TEAM_URL must be s3://bucket or file:///absolute/path");
 }
 
 export function loadConfig(

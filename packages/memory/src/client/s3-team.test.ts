@@ -26,7 +26,7 @@ const serviceOf = (author = "jane"): MemoryService => {
     MEMORY_AWS_PROFILE: "team",
   });
   const team = new S3Team(
-    { kind: "s3", url: `s3://${BUCKET}/`, bucket: BUCKET, prefix: "" },
+    { kind: "s3", url: `s3://${BUCKET}/`, bucket: BUCKET },
     { s3: s3 as unknown as S3Client, author: async () => author },
     config.cacheDir,
     () => clock,

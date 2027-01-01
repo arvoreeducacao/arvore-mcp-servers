@@ -92,7 +92,9 @@ export function buildIndex(
       loose.push(entry);
       continue;
     }
-    byTopic.set(entry.topic, [...(byTopic.get(entry.topic) ?? []), entry]);
+    const grouped = byTopic.get(entry.topic);
+    if (grouped) grouped.push(entry);
+    else byTopic.set(entry.topic, [entry]);
   }
 
   const names = [...byTopic.keys()].sort(byText);

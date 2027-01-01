@@ -83,21 +83,20 @@ export class S3Team implements TeamBackend {
   }
 
   private async list(): Promise<RemoteFile[]> {
-    const prefix = `${this.location.prefix}${TEAM_PREFIX}`;
     const files: RemoteFile[] = [];
     let token: string | undefined;
     do {
       const page = await this.clients.s3.send(
         new ListObjectsV2Command({
           Bucket: this.location.bucket,
-          Prefix: prefix,
+          Prefix: TEAM_PREFIX,
           ContinuationToken: token,
         }),
       );
       for (const object of page.Contents ?? []) {
-        if (!object.Key?.startsWith(prefix)) continue;
+        if (!object.Key?.startsWith(TEAM_PREFIX)) continue;
         files.push({
-          relative: object.Key.slice(prefix.length),
+          relative: object.Key.slice(TEAM_PREFIX.length),
           etag: object.ETag ?? "",
           size: object.Size ?? 0,
         });
@@ -110,7 +109,7 @@ export class S3Team implements TeamBackend {
   private async text(key: string): Promise<string | null> {
     try {
       const object = await this.clients.s3.send(
-        new GetObjectCommand({ Bucket: this.location.bucket, Key: `${this.location.prefix}${key}` }),
+        new GetObjectCommand({ Bucket: this.location.bucket, Key: key }),
       );
       return (await object.Body?.transformToString("utf-8")) ?? "";
     } catch (error) {
@@ -147,7 +146,7 @@ export class S3Team implements TeamBackend {
     await this.clients.s3.send(
       new PutObjectCommand({
         Bucket: this.location.bucket,
-        Key: `${this.location.prefix}${incomingKey(author, id)}`,
+        Key: incomingKey(author, id),
         Body: JSON.stringify(request),
         ContentType: "application/json",
       }),
