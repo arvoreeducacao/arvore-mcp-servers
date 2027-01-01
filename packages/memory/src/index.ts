@@ -1,104 +1,112 @@
 #!/usr/bin/env node
+import { spawn } from "node:child_process";
+import { loadConfig } from "./client/config.js";
+import { createService } from "./client/create.js";
+import { describeFreshness } from "./client/freshness.js";
+import { importFolder } from "./client/import.js";
+import { REFRESH_INTERVAL_MS } from "./client/mirror.js";
+import { S3Team } from "./client/s3-team.js";
+import { DEFAULT_WAIT } from "./client/service.js";
+import { SESSION_MAX_CHARS, sessionIndex } from "./client/session.js";
+import { serve, VERSION } from "./server.js";
 
-import { resolve, isAbsolute } from "node:path";
-import { existsSync } from "node:fs";
-import { homedir } from "node:os";
-import { MemoryMCPServer } from "./server.js";
+const USAGE = `Usage:
+  memory-mcp                                        MCP server over stdio
+  memory-mcp index [--team-only] [--max-chars <n>]  print the indexes, for a session-start hook
+  memory-mcp sync [--quiet]                         refresh the team cache and send what is waiting
+  memory-mcp import <folder> [--topic-from-index]   send every memory file of a folder to the team
+`;
 
-const WORKSPACE_MARKERS = [".git", ".kiro", ".cursor", ".vscode", ".pi"];
+const FIRST_SYNC_MS = 4_000;
 
-function isWorkspaceDir(dir: string): boolean {
-  return WORKSPACE_MARKERS.some((marker) => existsSync(resolve(dir, marker)));
+class UsageError extends Error {}
+
+const print = (line: string): void => {
+  process.stdout.write(`${line}\n`);
+};
+
+function flagsOf(args: string[], allowed: string[]): Set<string> {
+  const unknown = args.find((arg) => arg.startsWith("--") && !allowed.includes(arg));
+  if (unknown) throw new UsageError(`unknown option ${unknown}`);
+  return new Set(args.filter((arg) => arg.startsWith("--")));
 }
 
-function findWorkspaceRootFrom(startDir: string): string | null {
-  if (!startDir || !existsSync(startDir)) return null;
-  let dir = resolve(startDir);
-  const root = resolve("/");
-  while (dir !== root) {
-    if (isWorkspaceDir(dir)) return dir;
-    const parent = resolve(dir, "..");
-    if (parent === dir) break;
-    dir = parent;
-  }
-  return null;
+function exitAfterPrinting(text: string): void {
+  process.stdout.write(`${text}\n`, () => process.exit(0));
 }
 
-function candidatesFromEnv(): string[] {
-  const out: string[] = [];
-  const push = (value?: string) => {
-    if (!value) return;
-    for (const part of value.split(/[,:]/)) {
-      const trimmed = part.trim();
-      if (trimmed) out.push(trimmed);
+function refreshInBackground(): void {
+  spawn(process.execPath, [...process.execArgv, process.argv[1], "sync", "--quiet"], {
+    detached: true,
+    stdio: "ignore",
+  }).unref();
+}
+
+async function runIndex(args: string[]): Promise<void> {
+  try {
+    const at = args.indexOf("--max-chars");
+    const maxChars = at >= 0 ? Number(args[at + 1]) || SESSION_MAX_CHARS : SESSION_MAX_CHARS;
+    const service = createService(loadConfig());
+    const team = service.team;
+    if (team instanceof S3Team) {
+      const { attemptedAt } = await team.cached();
+      if (!attemptedAt) {
+        await Promise.race([
+          service.refresh(),
+          new Promise((resolve) => setTimeout(resolve, FIRST_SYNC_MS)),
+        ]);
+      } else if (Date.now() - attemptedAt >= REFRESH_INTERVAL_MS) {
+        refreshInBackground();
+      }
     }
-  };
-  push(process.env.KIRO_WORKSPACE_FOLDERS);
-  push(process.env.WORKSPACE_FOLDER_PATHS);
-  push(process.env.VSCODE_CWD);
-  push(process.env.PWD);
-  push(process.env.INIT_CWD);
-  return out;
+    exitAfterPrinting(await sessionIndex(service, { teamOnly: args.includes("--team-only"), maxChars }));
+  } catch (error) {
+    const name = error instanceof Error ? error.name : "unknown error";
+    exitAfterPrinting(`memory-mcp could not read the memory (${name}). The session goes on without it.`);
+  }
 }
 
-function findWorkspaceRoot(): string | null {
-  const direct = findWorkspaceRootFrom(process.cwd());
-  if (direct) return direct;
-
-  for (const candidate of candidatesFromEnv()) {
-    const resolved = isAbsolute(candidate)
-      ? candidate
-      : resolve(process.cwd(), candidate);
-    if (isWorkspaceDir(resolved)) return resolved;
-    const walked = findWorkspaceRootFrom(resolved);
-    if (walked) return walked;
+async function runSync(args: string[]): Promise<void> {
+  const quiet = flagsOf(args, ["--quiet"]).has("--quiet");
+  const service = createService(loadConfig());
+  if (!service.team) {
+    if (!quiet) print("No team drawer is configured. Set MEMORY_TEAM_URL.");
+    return;
   }
-
-  return null;
+  const freshness = await service.team.refresh(true);
+  if (!freshness.problem) await service.flush(DEFAULT_WAIT.timeoutMs);
+  if (freshness.problem) process.exitCode = 1;
+  if (quiet) return;
+  print(describeFreshness(freshness, service.config.awsProfile));
+  for (const notice of await service.outbox.takeNotices()) print(notice);
 }
 
-function safeFallbackDir(): string {
-  return resolve(homedir(), ".arvoretech", "memory-mcp");
-}
-
-function resolveMemoriesPath(): string {
-  const envPath = process.env.MEMORY_PATH;
-
-  if (envPath && isAbsolute(envPath)) {
-    return envPath;
-  }
-
-  const relative = envPath ?? "memories";
-  const workspaceRoot = findWorkspaceRoot();
-
-  if (workspaceRoot) {
-    return resolve(workspaceRoot, relative);
-  }
-
-  const fallback = resolve(safeFallbackDir(), relative);
-  console.error(
-    `[memory-mcp] Could not detect workspace root from cwd=${process.cwd()}. ` +
-      `Falling back to ${fallback}. ` +
-      `Set MEMORY_PATH to an absolute path or ensure the MCP is launched with ` +
-      `cwd inside a workspace (containing ${WORKSPACE_MARKERS.join(", ")}).`,
+async function runImport(args: string[]): Promise<void> {
+  const flags = flagsOf(args, ["--topic-from-index"]);
+  const folders = args.filter((arg) => !arg.startsWith("--"));
+  if (folders.length !== 1) throw new UsageError("import takes one folder");
+  const ok = await importFolder(
+    createService(loadConfig()),
+    { folder: folders[0], topicFromIndex: flags.has("--topic-from-index") },
+    print,
   );
-  return fallback;
+  if (!ok) process.exitCode = 1;
 }
 
-const memoriesPath = resolveMemoriesPath();
-const embeddingModel = process.env.MEMORY_EMBEDDING_MODEL;
-
-try {
-  const server = new MemoryMCPServer(memoriesPath, embeddingModel);
-  server.setupGracefulShutdown();
-  await server.start();
-} catch (error) {
-  console.error("Failed to start Memory MCP Server:", error);
-  process.exit(1);
+async function main([command, ...args]: string[]): Promise<void> {
+  if (!command) return serve(createService(loadConfig()));
+  if (command === "index") return runIndex(args);
+  if (command === "sync") return runSync(args);
+  if (command === "import") return runImport(args);
+  if (command === "--version") return print(VERSION);
+  if (command === "--help" || command === "help") return print(USAGE);
+  throw new UsageError(`unknown command ${command}`);
 }
 
-export { MemoryMCPServer } from "./server.js";
-export { MemoryStore } from "./store.js";
-export { EmbeddingEngine } from "./embeddings.js";
-export { MemoryMCPTools } from "./tools.js";
-export * from "./types.js";
+main(process.argv.slice(2)).catch((error: unknown) => {
+  const usage = error instanceof UsageError;
+  const name = error instanceof Error ? error.name : "unknown error";
+  const message = usage || name === "ConfigError" ? (error as Error).message : name;
+  process.stderr.write(`memory-mcp: ${message}\n${usage ? USAGE : ""}`);
+  process.exit(usage ? 2 : 1);
+});
