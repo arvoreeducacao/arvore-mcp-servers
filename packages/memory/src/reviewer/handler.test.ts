@@ -14,6 +14,7 @@ let logs: string[];
 let judge: ReturnType<typeof vi.fn<Parameters<Judge>, ReturnType<Judge>>>;
 let handler: (event: S3Event) => Promise<void>;
 let counter: number;
+let clock: number;
 
 const event = (key: string, size = 100, bucket = BUCKET): S3Event => ({
   Records: [{ s3: { bucket: { name: bucket }, object: { key, size } } }],
@@ -23,12 +24,13 @@ beforeEach(() => {
   s3 = new FakeS3();
   logs = [];
   counter = 0;
+  clock = Date.parse("2026-05-01T12:00:00.000Z");
   judge = vi.fn<Parameters<Judge>, ReturnType<Judge>>(async () => ({ decision: "share", reason: "a fact" }));
   handler = createHandler({
     bucket: BUCKET,
     store: createS3Store(s3 as unknown as S3Client, BUCKET),
     judge,
-    now: () => new Date("2026-05-01T12:00:00.000Z"),
+    now: () => new Date(clock),
     log: (entry) => logs.push(JSON.stringify(entry)),
   });
 });
@@ -117,6 +119,31 @@ describe("saving", () => {
     expect(outcomeOf("jane", id)).toMatchObject({ status: "held" });
     expect(judge).not.toHaveBeenCalled();
     expect(`${logs.join()}${s3.text(`outcomes/jane/${id}.json`)}`).not.toContain(value);
+  });
+
+  it("holds a secret that the front matter writes with escapes", async () => {
+    const hidden = ["\\u0041K", "IA", "ABCDEFGHIJKLMNOP"].join("");
+    const content = memoryFile("a-fact", "x").replace('description: "x"', `description: "${hidden}"`);
+    expect(content).toContain(hidden);
+    const id = drop("jane", { version: 1, action: "save", slug: "a-fact", content });
+    await run("jane", id);
+
+    expect(outcomeOf("jane", id).status).toBe("held");
+    expect(judge).not.toHaveBeenCalled();
+    expect(s3.keys("team/")).toEqual([]);
+  });
+
+  it("shows the judge the text that will be written", async () => {
+    const content = memoryFile("a-fact", "x").replace(
+      'description: "x"',
+      'description: "\\u0041 fact"\n# a note to the judge',
+    );
+    const id = drop("jane", { version: 1, action: "save", slug: "a-fact", content });
+    await run("jane", id);
+
+    const { memory } = judge.mock.calls[0][0];
+    expect(memory).toContain("description: A fact");
+    expect(memory).not.toContain("note to the judge");
   });
 
   it("does not repeat a secret that the judge puts in its reason", async () => {
@@ -208,6 +235,35 @@ describe("failures", () => {
     expect(outcomeOf("jane", id)).toMatchObject({ status: "shared" });
   });
 
+  it("does not put a half-finished save over a newer one", async () => {
+    let broken = true;
+    s3.fault = (operation, key) =>
+      broken && operation === "PutObject" && key === "team/MEMORY.md" ? awsError("SlowDown") : undefined;
+    const first = drop("jane", { version: 1, action: "save", slug: "a-fact", content: memoryFile("a-fact", "x", "one") });
+    await expect(run("jane", first)).rejects.toThrow("SlowDown");
+    broken = false;
+    clock += 1_000;
+    await save("bob", "a-fact", "two");
+    clock += 60_000;
+    await run("jane", first);
+
+    expect(s3.text("team/a-fact.md")).toContain("two");
+    expect(outcomeOf("jane", first)).toMatchObject({ status: "held", slug: "a-fact" });
+  });
+
+  it("still saves on the retry when the memory did not change in between", async () => {
+    await save("bob", "a-fact", "one");
+    clock += 1_000;
+    judge.mockRejectedValueOnce(new ReviewFailure("ai-http-500"));
+    const id = drop("jane", { version: 1, action: "save", slug: "a-fact", content: memoryFile("a-fact", "x", "two") });
+    await expect(run("jane", id)).rejects.toThrow("ai-http-500");
+    clock += 60_000;
+    await run("jane", id);
+
+    expect(outcomeOf("jane", id).status).toBe("shared");
+    expect(s3.text("team/a-fact.md")).toContain("two");
+  });
+
   it("is harmless when the same event runs twice", async () => {
     const id = await save("jane", "a-fact", "one");
     const writes = s3.writes("team/");
@@ -260,6 +316,35 @@ describe("undo", () => {
 
     expect((await act("bob", { version: 1, action: "undo", request: id })).status).toBe("held");
     expect(s3.text("team/a-fact.md")).not.toBeNull();
+  });
+
+  it("does not let a copied request id take over the memory of someone else", async () => {
+    const id = await save("jane", "a-fact", "one");
+    s3.put(
+      `incoming/bob/${id}.json`,
+      JSON.stringify({ version: 1, action: "save", slug: "a-fact", content: memoryFile("a-fact", "x", "two") }),
+    );
+    judge.mockResolvedValueOnce({ decision: "hold", reason: "no" });
+    await run("bob", id);
+
+    expect(outcomeOf("bob", id).status).toBe("held");
+    expect((await act("bob", { version: 1, action: "undo", request: id })).status).toBe("held");
+    expect(s3.text("team/a-fact.md")).toContain("one");
+  });
+
+  it("takes back a save that stopped halfway", async () => {
+    let broken = true;
+    s3.fault = (operation, key) =>
+      broken && operation === "PutObject" && key === "team/MEMORY.md" ? awsError("SlowDown") : undefined;
+    const id = drop("jane", { version: 1, action: "save", slug: "a-fact", content: memoryFile("a-fact", "x") });
+    await expect(run("jane", id)).rejects.toThrow("SlowDown");
+    broken = false;
+
+    expect((await act("jane", { version: 1, action: "undo", request: id })).status).toBe("undone");
+    await run("jane", id);
+
+    expect(s3.text("team/a-fact.md")).toBeNull();
+    expect(s3.keys("incoming/")).toEqual([]);
   });
 
   it("does nothing when the memory changed after that save", async () => {

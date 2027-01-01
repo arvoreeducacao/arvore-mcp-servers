@@ -9,6 +9,7 @@ export interface OutboxEntry {
   request: MemoryRequest;
   queuedAt: string;
   sentAt: string | null;
+  maybeSent: boolean;
   outcome?: Outcome;
 }
 

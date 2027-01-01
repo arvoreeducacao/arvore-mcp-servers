@@ -1,5 +1,5 @@
 import { byteLength, isSlug, isTopic, MAX_CONTENT_BYTES } from "./contract.js";
-import { FrontMatterError, metadataText, parseMemory, type MemoryDocument } from "./frontmatter.js";
+import { FrontMatterError, metadataText, parseMemory, plainText, type MemoryDocument } from "./frontmatter.js";
 import { flatten, hasHiddenCharacters } from "./text.js";
 
 interface Check {
@@ -8,7 +8,7 @@ interface Check {
 }
 
 const PLACEHOLDER =
-  /^(?:<[\w:.-]*>?|\$\{[^}]*\}|\$\(.*|\$[A-Z_][A-Z0-9_]*|\{\{?[^}]*\}\}?|\*+|x{3,}|.*(?:\.{3}|…)|op:\/\/.*|process\.env\..*|os\.environ.*|ENV\[.*)$/i;
+  /^(?:<[\w:.-]*>?|\$\{[^}]*\}|\$\(.*|\$[A-Z_][A-Z0-9_]*|\{\{?[^}]*\}\}?|\*+|x{3,}|.{0,15}(?:\.{3}|…)|op:\/\/.*|process\.env\..*|os\.environ.*|ENV\[.*)$/i;
 
 const HARMLESS_VALUE = /^(?:true|false|null|none|nil|undefined|required|optional|string|redacted)$/i;
 
@@ -128,7 +128,7 @@ const CHECKS: Check[] = [
 ];
 
 const unmask = (text: string): string =>
-  text.normalize("NFKC").replace(/\u00AD|\u200B|\u200C|\u200D|\u2060|\uFEFF/g, "");
+  text.normalize("NFKC").replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, "");
 
 export function sensitiveKind(text: string): string | null {
   if (hasHiddenCharacters(text)) return "hidden characters";
@@ -167,6 +167,6 @@ export function shapeOf(slug: string, content: string): Shape {
 export function screen(slug: string, content: string): Shape {
   const shape = shapeOf(slug, content);
   if ("problem" in shape) return shape;
-  const kind = sensitiveKind(content) ?? sensitiveKind(slug);
+  const kind = sensitiveKind(content) ?? sensitiveKind(plainText(shape.document)) ?? sensitiveKind(slug);
   return kind ? { problem: `it looks like it contains ${kind}` } : shape;
 }

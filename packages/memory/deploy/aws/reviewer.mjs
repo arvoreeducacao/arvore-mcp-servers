@@ -251,6 +251,12 @@ function serializeMemory(document) {
 ${body}
 ` : lines.join("\n");
 }
+function plainText(document) {
+  const fields = [...document.extra, ...document.metadata].flatMap(
+    ([key, value]) => (Array.isArray(value) ? value : [value]).map((item) => `${key}: ${item.text}`)
+  );
+  return [document.name, document.description, ...fields, document.body].join("\n");
+}
 function metadataText(document, key) {
   const value = document.metadata.get(key);
   return value && !Array.isArray(value) && value.text ? value.text : void 0;
@@ -260,7 +266,7 @@ function setMetadata(document, key, text) {
   if (text) document.metadata.set(key, { text, quoted: false });
 }
 
-var PLACEHOLDER = /^(?:<[\w:.-]*>?|\$\{[^}]*\}|\$\(.*|\$[A-Z_][A-Z0-9_]*|\{\{?[^}]*\}\}?|\*+|x{3,}|.*(?:\.{3}|…)|op:\/\/.*|process\.env\..*|os\.environ.*|ENV\[.*)$/i;
+var PLACEHOLDER = /^(?:<[\w:.-]*>?|\$\{[^}]*\}|\$\(.*|\$[A-Z_][A-Z0-9_]*|\{\{?[^}]*\}\}?|\*+|x{3,}|.{0,15}(?:\.{3}|…)|op:\/\/.*|process\.env\..*|os\.environ.*|ENV\[.*)$/i;
 var HARMLESS_VALUE = /^(?:true|false|null|none|nil|undefined|required|optional|string|redacted)$/i;
 var NAME_IN_CODE = /^[A-Za-z]+(?:[_.][A-Za-z]+)+$/;
 var matches = (...patterns) => (text) => patterns.some((pattern) => pattern.test(text));
@@ -364,7 +370,7 @@ var CHECKS = [
   { kind: "a Brazilian CPF number", found: brazilianCpf },
   { kind: "a payment card number", found: paymentCard }
 ];
-var unmask = (text) => text.normalize("NFKC").replace(/\u00AD|\u200B|\u200C|\u200D|\u2060|\uFEFF/g, "");
+var unmask = (text) => text.normalize("NFKC").replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, "");
 function sensitiveKind(text) {
   if (hasHiddenCharacters(text)) return "hidden characters";
   const unmasked = unmask(text);
@@ -398,7 +404,7 @@ function shapeOf(slug, content) {
 function screen(slug, content) {
   const shape = shapeOf(slug, content);
   if ("problem" in shape) return shape;
-  const kind = sensitiveKind(content) ?? sensitiveKind(slug);
+  const kind = sensitiveKind(content) ?? sensitiveKind(plainText(shape.document)) ?? sensitiveKind(slug);
   return kind ? { problem: `it looks like it contains ${kind}` } : shape;
 }
 
@@ -548,28 +554,31 @@ var metadataOf = (stored, key) => {
   const document = documentOf(stored);
   return document ? metadataText(document, key) : void 0;
 };
+var savedBy = (stored, author, request) => metadataOf(stored, "request") === request && metadataOf(stored, "updated_by") === author;
 var decide = (status, slug, reason, previousVersionId) => ({ status, slug, reason, previousVersionId });
 async function save(input, slug, content) {
-  const { store, author, id, judge, now } = input;
+  const { store, author, id, judge, now, since } = input;
   const screened = screen(slug, content);
   if ("problem" in screened) return decide("held", slug, screened.problem);
   const key = teamKey(slug);
   const current = await store.read(key);
-  if (current && metadataOf(current, "request") === id) {
+  if (savedBy(current, author, id)) {
     await rebuildIndex(store);
-    return decide("shared", slug, "shared with the team", current.metadata[PREVIOUS_VERSION] || null);
+    return decide("shared", slug, "shared with the team", current?.metadata[PREVIOUS_VERSION] || null);
   }
+  if (since && (metadataOf(current, "updated_at") ?? "") > since) {
+    return decide("held", slug, "the memory changed while this was under review, so read it and save again");
+  }
+  const document = screened.document;
+  for (const field of REVIEWER_METADATA) document.metadata.delete(field);
   if (judge) {
-    const verdict = await judge({ memory: content, current: current?.content ?? null });
+    const verdict = await judge({ memory: serializeMemory(document), current: current?.content ?? null });
     if (verdict.decision !== "share") {
       return decide("held", slug, verdict.reason || "the reviewer held it");
     }
   }
-  const document = screened.document;
-  const firstAuthor = metadataOf(current, "author") ?? author;
-  for (const field of REVIEWER_METADATA) document.metadata.delete(field);
   setMetadata(document, "scope", "team");
-  setMetadata(document, "author", firstAuthor);
+  setMetadata(document, "author", metadataOf(current, "author") ?? author);
   setMetadata(document, "updated_by", author);
   setMetadata(document, "updated_at", now().toISOString());
   setMetadata(document, "request", id);
@@ -595,26 +604,37 @@ async function remove(input, slug) {
   await rebuildIndex(store);
   return decide("removed", slug, "removed from the team", current.version);
 }
-async function cancelPending(input, target) {
+async function closePending(input, target) {
   const { store, author, now } = input;
   const pending = await store.read(incomingKey(author, target));
   const request = pending ? parseRequest(pending.content) : null;
   if (request?.action !== "save") return null;
-  const cancelled = makeOutcome(
-    { id: target, action: "save", slug: request.slug, status: "undone", reason: "cancelled before review" },
+  const { slug } = request;
+  const current = isSlug(slug) ? await store.read(teamKey(slug)) : null;
+  const closed = makeOutcome(
+    savedBy(current, author, target) ? {
+      id: target,
+      action: "save",
+      slug,
+      status: "shared",
+      reason: "shared with the team",
+      previousVersionId: current?.metadata[PREVIOUS_VERSION] || null
+    } : { id: target, action: "save", slug, status: "undone", reason: "cancelled before review" },
     now()
   );
-  await writeOutcome(store, author, cancelled);
+  await writeOutcome(store, author, closed);
   await store.remove(incomingKey(author, target));
-  return decide("undone", request.slug, "cancelled before it was reviewed");
+  return closed;
 }
 async function undo(input, target) {
   const { store, author, retry } = input;
-  const original = await readOutcome(store, author, target);
-  if (!original) {
-    return await cancelPending(input, target) ?? decide("held", "", "there is no request of yours with that id");
-  }
+  const reviewed = await readOutcome(store, author, target);
+  const original = reviewed ?? await closePending(input, target);
+  if (!original) return decide("held", "", "there is no request of yours with that id");
   const { slug, previousVersionId } = original;
+  if (!reviewed && original.status === "undone") {
+    return decide("undone", slug, "cancelled before it was reviewed");
+  }
   if (original.action !== "save" || original.status !== "shared" || !isSlug(slug)) {
     return decide("held", slug, "only a save that was shared can be undone");
   }
@@ -624,7 +644,7 @@ async function undo(input, target) {
   if (previousVersionId && previous === null) {
     return decide("held", slug, "the previous version is no longer available");
   }
-  if (metadataOf(current, "request") === target) {
+  if (savedBy(current, author, target)) {
     if (previous === null) await store.remove(key);
     else await store.write(key, previous);
   } else if (!retry || (current?.content ?? null) !== previous) {
@@ -664,32 +684,32 @@ function failureCode(error) {
   return error instanceof Error ? error.name : "unknown";
 }
 async function finish(store, { author, id }) {
-  await store.remove(incomingKey(author, id));
-  if (await store.read(attemptsKey(author, id))) await store.remove(attemptsKey(author, id));
-}
-async function writtenBy(store, slug, id) {
-  const stored = await store.read(teamKey(slug));
-  if (!stored) return null;
-  try {
-    return metadataText(parseMemory(stored.content), "request") === id ? stored : null;
-  } catch {
-    return null;
+  for (const key of [incomingKey(author, id), attemptsKey(author, id)]) {
+    if (await store.read(key)) await store.remove(key);
   }
+}
+async function startAttempt(store, { author, id }, now) {
+  const key = attemptsKey(author, id);
+  const stored = await store.read(key);
+  const earlier = stored ? JSON.parse(stored.content) : { count: 0, since: now.toISOString() };
+  const attempts = { count: earlier.count + 1, since: earlier.since };
+  await store.write(key, JSON.stringify(attempts));
+  return attempts;
 }
 async function lastWord(deps, { author, id }, request) {
   const { store, now } = deps;
   const existing = await readOutcome(store, author, id);
   if (existing) return existing;
   const slug = request.action === "undo" ? "" : request.slug;
-  const written = request.action === "save" ? await writtenBy(store, slug, id) : null;
+  const written = request.action === "save" && isSlug(slug) ? await store.read(teamKey(slug)) : null;
   const outcome = makeOutcome(
-    written ? {
+    savedBy(written, author, id) ? {
       id,
       action: request.action,
       slug,
       status: "shared",
       reason: "shared with the team, but the index could not be rebuilt",
-      previousVersionId: written.metadata["previous-version"] || null
+      previousVersionId: written?.metadata["previous-version"] || null
     } : {
       id,
       action: request.action,
@@ -716,7 +736,7 @@ async function handleRequest(deps, incoming, size) {
     log({ id, author, status: "held" });
   };
   if (await readOutcome(store, author, id)) {
-    if (await store.read(inbox)) await finish(store, incoming);
+    await finish(store, incoming);
     log({ id, author, status: "already-reviewed" });
     return;
   }
@@ -728,19 +748,25 @@ async function handleRequest(deps, incoming, size) {
   }
   const request = parseRequest(stored.content);
   if (!request) return refuse("the reviewer does not understand this request");
-  const attempts = Number((await store.read(attemptsKey(author, id)))?.content) || 0;
+  const { count: attempt, since } = await startAttempt(store, incoming, now());
+  const retry = attempt > 1;
   try {
-    const outcome = await review({ store, author, id, request, judge, now, retry: attempts > 0 });
+    const outcome = await review({
+      store,
+      author,
+      id,
+      request,
+      judge,
+      now,
+      retry,
+      since: retry ? since : void 0
+    });
     await finish(store, incoming);
     log({ id, author, action: request.action, status: outcome.status });
   } catch (error) {
-    const attempt = attempts + 1;
     const code = failureCode(error);
     log({ id, author, action: request.action, status: "error", attempt, code });
-    if (attempt < MAX_ATTEMPTS) {
-      await store.write(attemptsKey(author, id), String(attempt));
-      throw new ReviewFailure(code);
-    }
+    if (attempt < MAX_ATTEMPTS) throw new ReviewFailure(code);
     const outcome = await lastWord(deps, incoming, request);
     await finish(store, incoming);
     log({ id, author, action: request.action, status: outcome.status });

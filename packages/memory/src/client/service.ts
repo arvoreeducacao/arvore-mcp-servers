@@ -65,6 +65,10 @@ export interface SearchHit {
 }
 
 const REASON_CHARS = 240;
+const ANSWER_TIMEOUT_MS = 24 * 60 * 60 * 1000;
+
+const neverArrived = (request: MemoryRequest, outcome: Outcome): boolean =>
+  request.action === "undo" && outcome.status === "held" && !outcome.slug;
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -117,19 +121,30 @@ export class MemoryService {
     const team = this.team;
     if (!team) return;
     for (const entry of await this.outbox.entries(team.url)) {
+      const { maybeSent } = entry;
       try {
         let outcome: Outcome | null;
         if (entry.sentAt) {
           outcome = await team.outcome(entry.id);
         } else {
+          entry.maybeSent = true;
+          await this.outbox.put(entry);
           outcome = await team.send(entry.id, entry.request);
           entry.sentAt = this.now().toISOString();
           await this.outbox.put(entry);
         }
         outcome ??= timeoutMs ? await this.waitFor(entry.id, timeoutMs) : null;
         if (outcome) await this.settle(entry, outcome, true);
+        else if (this.now().getTime() - Date.parse(entry.sentAt) > ANSWER_TIMEOUT_MS) {
+          await this.outbox.giveBack(entry);
+          await this.outbox.notify(
+            `A team request got no answer in a day, so it was not applied. It is kept in ${this.outbox.returnedPath(entry.id)}.`,
+          );
+        }
       } catch (error) {
-        if (entry.sentAt || classify(error) !== "denied") return;
+        const problem = classify(error);
+        if (!entry.sentAt && problem === "sign-in") await this.outbox.put({ ...entry, maybeSent });
+        if (entry.sentAt || problem !== "denied") return;
         await this.outbox.giveBack(entry);
         await this.outbox.notify(
           `A team memory that was waiting could not be sent because the team drawer refused it. It is kept in ${this.outbox.returnedPath(entry.id)}.`,
@@ -150,13 +165,18 @@ export class MemoryService {
   }
 
   private async settle(entry: OutboxEntry, outcome: Outcome, late: boolean): Promise<void> {
-    const rejected = outcome.status === "held" || outcome.status === "failed";
+    const nothingToUndo = neverArrived(entry.request, outcome);
+    const rejected = !nothingToUndo && (outcome.status === "held" || outcome.status === "failed");
     if (late && rejected) await this.outbox.giveBack({ ...entry, outcome });
     else await this.outbox.remove(entry.id);
     if (entry.request.action === "undo" && outcome.status === "undone") {
       await this.outbox.remove(entry.request.request);
     }
     if (!late) return;
+    if (nothingToUndo) {
+      await this.outbox.notify("Your earlier undo is done: that save never reached the team.");
+      return;
+    }
     const subject = outcome.slug ? `the team memory "${outcome.slug}"` : "a team request";
     const notice = rejected
       ? `Your earlier request about ${subject} was not applied: ${safeLine(outcome.reason, REASON_CHARS)}. It is kept in ${this.outbox.returnedPath(entry.id)}.`
@@ -174,6 +194,7 @@ export class MemoryService {
       request,
       queuedAt: this.now().toISOString(),
       sentAt: null,
+      maybeSent: true,
     };
     await this.outbox.put(entry);
     let outcome: Outcome | null;
@@ -185,6 +206,7 @@ export class MemoryService {
         throw error;
       }
       const problem = classify(error);
+      if (problem === "sign-in") await this.outbox.put({ ...entry, maybeSent: false });
       if (problem !== "denied") return { status: "waiting", id, problem };
       await this.outbox.remove(id);
       return { status: "refused", id, problem };
@@ -231,9 +253,12 @@ export class MemoryService {
     const queued = await this.outbox.get(request);
     if (queued && !queued.sentAt && queued.team === this.team?.url) {
       await this.outbox.remove(request);
-      return { status: "cancelled", id: request };
+      if (!queued.maybeSent) return { status: "cancelled", id: request };
     }
-    return this.submit({ version: 1, action: "undo", request });
+    const undo: MemoryRequest = { version: 1, action: "undo", request };
+    const submission = await this.submit(undo);
+    const arrived = submission.status !== "done" || !neverArrived(undo, submission.outcome);
+    return arrived || !queued ? submission : { status: "cancelled", id: request };
   }
 
   async teamMemories(): Promise<StoredMemory[]> {

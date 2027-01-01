@@ -223,6 +223,13 @@ export function serializeMemory(document: MemoryDocument): string {
   return body ? `${lines.join("\n")}\n${body}\n` : lines.join("\n");
 }
 
+export function plainText(document: MemoryDocument): string {
+  const fields = [...document.extra, ...document.metadata].flatMap(([key, value]) =>
+    (Array.isArray(value) ? value : [value]).map((item) => `${key}: ${item.text}`),
+  );
+  return [document.name, document.description, ...fields, document.body].join("\n");
+}
+
 export function metadataText(document: MemoryDocument, key: string): string | undefined {
   const value = document.metadata.get(key);
   return value && !Array.isArray(value) && value.text ? value.text : undefined;

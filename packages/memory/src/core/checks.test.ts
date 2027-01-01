@@ -28,6 +28,8 @@ describe("fixed checks", () => {
     ["hidden characters", "read this\u{E0041}\u{E0042}"],
     ["hidden characters", "read \u202Ethis"],
     ["a cloud access key", join("AK", "\u200B", "IA", "ABCDEFGHIJKLMNOP")],
+    ["a cloud access key", join("AK", "\u2061", "IA", "ABCDEFGHIJKLMNOP")],
+    ["a password or secret value", join("password", " = ", "a-long-secret-value-1234", "...")],
   ])("finds %s", (kind, text) => {
     expect(sensitiveKind(text)).toBe(kind);
   });

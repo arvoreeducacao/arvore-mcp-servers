@@ -31,7 +31,7 @@ const serviceOf = (author = "jane"): MemoryService => {
     config.cacheDir,
     () => clock,
   );
-  return new MemoryService(config, team, { timeoutMs: 30, intervalMs: 5 });
+  return new MemoryService(config, team, { timeoutMs: 30, intervalMs: 5 }, () => new Date(clock));
 };
 
 function reviewerOnline(): void {
@@ -166,6 +166,48 @@ describe("team on S3", () => {
     const id = result.scope === "team" && result.status === "submitted" ? result.submission.id : "";
 
     await expect(service.undo(id)).resolves.toEqual({ status: "cancelled", id });
+    await expect(service.outbox.entries(`s3://${BUCKET}/`)).resolves.toEqual([]);
+  });
+
+  it("takes back a save that arrived while its answer was lost", async () => {
+    const service = serviceOf();
+    reviewerOnline();
+    const online = s3.after;
+    s3.after = async (operation, key) => {
+      await online?.(operation, key);
+      if (operation === "PutObject" && key.startsWith("incoming/")) throw awsError("TimeoutError");
+    };
+    const result = await service.save(fact());
+    const id = result.scope === "team" && result.status === "submitted" ? result.submission.id : "";
+    expect(result).toMatchObject({ submission: { status: "waiting", problem: "network" } });
+    expect(s3.text("team/deploy-order.md")).not.toBeNull();
+    s3.after = online;
+
+    await expect(service.undo(id)).resolves.toMatchObject({ status: "done", outcome: { status: "undone" } });
+    expect(s3.text("team/deploy-order.md")).toBeNull();
+    await expect(service.outbox.entries(`s3://${BUCKET}/`)).resolves.toEqual([]);
+  });
+
+  it("says nothing was shared when the lost save never arrived", async () => {
+    const service = serviceOf();
+    s3.fault = (operation) => (operation === "PutObject" ? awsError("TimeoutError") : undefined);
+    const result = await service.save(fact());
+    const id = result.scope === "team" && result.status === "submitted" ? result.submission.id : "";
+    s3.fault = null;
+    reviewerOnline();
+
+    await expect(service.undo(id)).resolves.toEqual({ status: "cancelled", id });
+    await expect(service.outbox.entries(`s3://${BUCKET}/`)).resolves.toEqual([]);
+  });
+
+  it("says so when a request gets no answer in a day", async () => {
+    const service = serviceOf();
+    await service.save(fact());
+    clock += 25 * 60 * 60 * 1000;
+
+    await service.flush(0);
+
+    await expect(service.outbox.takeNotices()).resolves.toEqual([expect.stringContaining("no answer in a day")]);
     await expect(service.outbox.entries(`s3://${BUCKET}/`)).resolves.toEqual([]);
   });
 

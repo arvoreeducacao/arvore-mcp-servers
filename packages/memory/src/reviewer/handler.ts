@@ -3,18 +3,19 @@ import {
   incomingKey,
   isAuthor,
   isRequestId,
+  isSlug,
   MAX_REQUEST_BYTES,
   parseRequest,
   teamKey,
   type MemoryRequest,
   type Outcome,
 } from "../core/contract.js";
-import { metadataText, parseMemory } from "../core/frontmatter.js";
 import {
   makeOutcome,
   readOutcome,
   review,
   ReviewFailure,
+  savedBy,
   writeOutcome,
   type Judge,
   type ReviewStore,
@@ -59,18 +60,27 @@ export function failureCode(error: unknown): string {
 }
 
 async function finish(store: ReviewStore, { author, id }: Incoming): Promise<void> {
-  await store.remove(incomingKey(author, id));
-  if (await store.read(attemptsKey(author, id))) await store.remove(attemptsKey(author, id));
+  for (const key of [incomingKey(author, id), attemptsKey(author, id)]) {
+    if (await store.read(key)) await store.remove(key);
+  }
 }
 
-async function writtenBy(store: ReviewStore, slug: string, id: string) {
-  const stored = await store.read(teamKey(slug));
-  if (!stored) return null;
-  try {
-    return metadataText(parseMemory(stored.content), "request") === id ? stored : null;
-  } catch {
-    return null;
-  }
+interface Attempts {
+  count: number;
+  since: string;
+}
+
+async function startAttempt(
+  store: ReviewStore,
+  { author, id }: Incoming,
+  now: Date,
+): Promise<Attempts> {
+  const key = attemptsKey(author, id);
+  const stored = await store.read(key);
+  const earlier = stored ? (JSON.parse(stored.content) as Attempts) : { count: 0, since: now.toISOString() };
+  const attempts = { count: earlier.count + 1, since: earlier.since };
+  await store.write(key, JSON.stringify(attempts));
+  return attempts;
 }
 
 async function lastWord(
@@ -82,16 +92,16 @@ async function lastWord(
   const existing = await readOutcome(store, author, id);
   if (existing) return existing;
   const slug = request.action === "undo" ? "" : request.slug;
-  const written = request.action === "save" ? await writtenBy(store, slug, id) : null;
+  const written = request.action === "save" && isSlug(slug) ? await store.read(teamKey(slug)) : null;
   const outcome = makeOutcome(
-    written
+    savedBy(written, author, id)
       ? {
           id,
           action: request.action,
           slug,
           status: "shared",
           reason: "shared with the team, but the index could not be rebuilt",
-          previousVersionId: written.metadata["previous-version"] || null,
+          previousVersionId: written?.metadata["previous-version"] || null,
         }
       : {
           id,
@@ -126,7 +136,7 @@ async function handleRequest(
   };
 
   if (await readOutcome(store, author, id)) {
-    if (await store.read(inbox)) await finish(store, incoming);
+    await finish(store, incoming);
     log({ id, author, status: "already-reviewed" });
     return;
   }
@@ -139,19 +149,25 @@ async function handleRequest(
   const request = parseRequest(stored.content);
   if (!request) return refuse("the reviewer does not understand this request");
 
-  const attempts = Number((await store.read(attemptsKey(author, id)))?.content) || 0;
+  const { count: attempt, since } = await startAttempt(store, incoming, now());
+  const retry = attempt > 1;
   try {
-    const outcome = await review({ store, author, id, request, judge, now, retry: attempts > 0 });
+    const outcome = await review({
+      store,
+      author,
+      id,
+      request,
+      judge,
+      now,
+      retry,
+      since: retry ? since : undefined,
+    });
     await finish(store, incoming);
     log({ id, author, action: request.action, status: outcome.status });
   } catch (error) {
-    const attempt = attempts + 1;
     const code = failureCode(error);
     log({ id, author, action: request.action, status: "error", attempt, code });
-    if (attempt < MAX_ATTEMPTS) {
-      await store.write(attemptsKey(author, id), String(attempt));
-      throw new ReviewFailure(code);
-    }
+    if (attempt < MAX_ATTEMPTS) throw new ReviewFailure(code);
     const outcome = await lastWord(deps, incoming, request);
     await finish(store, incoming);
     log({ id, author, action: request.action, status: outcome.status });

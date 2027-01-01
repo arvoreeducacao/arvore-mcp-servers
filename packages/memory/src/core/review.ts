@@ -60,6 +60,7 @@ export interface ReviewInput {
   judge: Judge | null;
   now: () => Date;
   retry: boolean;
+  since?: string;
 }
 
 const PREVIOUS_VERSION = "previous-version";
@@ -144,6 +145,9 @@ const metadataOf = (stored: StoredObject | null, key: string): string | undefine
   return document ? metadataText(document, key) : undefined;
 };
 
+export const savedBy = (stored: StoredObject | null, author: string, request: string): boolean =>
+  metadataOf(stored, "request") === request && metadataOf(stored, "updated_by") === author;
+
 type Decision = Pick<Outcome, "slug" | "status" | "reason"> & { previousVersionId?: string | null };
 
 const decide = (
@@ -154,29 +158,31 @@ const decide = (
 ): Decision => ({ status, slug, reason, previousVersionId });
 
 async function save(input: ReviewInput, slug: string, content: string): Promise<Decision> {
-  const { store, author, id, judge, now } = input;
+  const { store, author, id, judge, now, since } = input;
   const screened = screen(slug, content);
   if ("problem" in screened) return decide("held", slug, screened.problem);
 
   const key = teamKey(slug);
   const current = await store.read(key);
-  if (current && metadataOf(current, "request") === id) {
+  if (savedBy(current, author, id)) {
     await rebuildIndex(store);
-    return decide("shared", slug, "shared with the team", current.metadata[PREVIOUS_VERSION] || null);
+    return decide("shared", slug, "shared with the team", current?.metadata[PREVIOUS_VERSION] || null);
+  }
+  if (since && (metadataOf(current, "updated_at") ?? "") > since) {
+    return decide("held", slug, "the memory changed while this was under review, so read it and save again");
   }
 
+  const document = screened.document;
+  for (const field of REVIEWER_METADATA) document.metadata.delete(field);
   if (judge) {
-    const verdict = await judge({ memory: content, current: current?.content ?? null });
+    const verdict = await judge({ memory: serializeMemory(document), current: current?.content ?? null });
     if (verdict.decision !== "share") {
       return decide("held", slug, verdict.reason || "the reviewer held it");
     }
   }
 
-  const document = screened.document;
-  const firstAuthor = metadataOf(current, "author") ?? author;
-  for (const field of REVIEWER_METADATA) document.metadata.delete(field);
   setMetadata(document, "scope", "team");
-  setMetadata(document, "author", firstAuthor);
+  setMetadata(document, "author", metadataOf(current, "author") ?? author);
   setMetadata(document, "updated_by", author);
   setMetadata(document, "updated_at", now().toISOString());
   setMetadata(document, "request", id);
@@ -205,30 +211,40 @@ async function remove(input: ReviewInput, slug: string): Promise<Decision> {
   return decide("removed", slug, "removed from the team", current.version);
 }
 
-async function cancelPending(input: ReviewInput, target: string): Promise<Decision | null> {
+async function closePending(input: ReviewInput, target: string): Promise<Outcome | null> {
   const { store, author, now } = input;
   const pending = await store.read(incomingKey(author, target));
   const request = pending ? parseRequest(pending.content) : null;
   if (request?.action !== "save") return null;
-  const cancelled = makeOutcome(
-    { id: target, action: "save", slug: request.slug, status: "undone", reason: "cancelled before review" },
+  const { slug } = request;
+  const current = isSlug(slug) ? await store.read(teamKey(slug)) : null;
+  const closed = makeOutcome(
+    savedBy(current, author, target)
+      ? {
+          id: target,
+          action: "save",
+          slug,
+          status: "shared",
+          reason: "shared with the team",
+          previousVersionId: current?.metadata[PREVIOUS_VERSION] || null,
+        }
+      : { id: target, action: "save", slug, status: "undone", reason: "cancelled before review" },
     now(),
   );
-  await writeOutcome(store, author, cancelled);
+  await writeOutcome(store, author, closed);
   await store.remove(incomingKey(author, target));
-  return decide("undone", request.slug, "cancelled before it was reviewed");
+  return closed;
 }
 
 async function undo(input: ReviewInput, target: string): Promise<Decision> {
   const { store, author, retry } = input;
-  const original = await readOutcome(store, author, target);
-  if (!original) {
-    return (
-      (await cancelPending(input, target)) ??
-      decide("held", "", "there is no request of yours with that id")
-    );
-  }
+  const reviewed = await readOutcome(store, author, target);
+  const original = reviewed ?? (await closePending(input, target));
+  if (!original) return decide("held", "", "there is no request of yours with that id");
   const { slug, previousVersionId } = original;
+  if (!reviewed && original.status === "undone") {
+    return decide("undone", slug, "cancelled before it was reviewed");
+  }
   if (original.action !== "save" || original.status !== "shared" || !isSlug(slug)) {
     return decide("held", slug, "only a save that was shared can be undone");
   }
@@ -238,7 +254,7 @@ async function undo(input: ReviewInput, target: string): Promise<Decision> {
   if (previousVersionId && previous === null) {
     return decide("held", slug, "the previous version is no longer available");
   }
-  if (metadataOf(current, "request") === target) {
+  if (savedBy(current, author, target)) {
     if (previous === null) await store.remove(key);
     else await store.write(key, previous);
   } else if (!retry || (current?.content ?? null) !== previous) {

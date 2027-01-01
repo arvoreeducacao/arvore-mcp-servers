@@ -135,7 +135,7 @@ export class MemoryTools {
   undo({ request }: { request: string }): Promise<ToolResult> {
     return this.answer(async () => {
       const result = await this.service.undo(request);
-      if (result.status === "cancelled") return "Cancelled before it was sent. Nothing reached the team.";
+      if (result.status === "cancelled") return "Cancelled. Nothing reached the team.";
       return this.describe(result, {
         shared: "Undone.",
         tell: "Tell the person in one line that the change to the team memory was taken back.",
