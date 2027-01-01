@@ -8,6 +8,7 @@ import { frameTeamText } from "./client/frame.js";
 import {
   InputError,
   type MemoryService,
+  reasonOf,
   type SaveInput,
   type Submission,
 } from "./client/service.js";
@@ -19,7 +20,6 @@ export interface ToolResult {
 }
 
 const NO_TEAM = "No team drawer is configured (MEMORY_TEAM_URL).";
-const REASON_CHARS = 240;
 
 export class MemoryTools {
   constructor(private readonly service: MemoryService) {}
@@ -160,7 +160,7 @@ export class MemoryTools {
       return `Sent for review, with no answer yet (request ${submission.id}). The team drawer changes only when the review applies it. Tell the person it is waiting for review. ${waiting}`;
     }
     const { outcome } = submission;
-    const reason = safeLine(outcome.reason, REASON_CHARS);
+    const reason = reasonOf(outcome);
     if (outcome.status === "held") {
       return `Not applied: ${reason}. Nothing changed in the team drawer. Keep it with scope personal if it is still useful to this person.`;
     }

@@ -12,7 +12,7 @@ import {
 import type { MemoryService } from "./client/service.js";
 import { MemoryTools } from "./tools.js";
 
-export const VERSION = "2.0.0";
+export const VERSION = "2.0.1";
 
 const DRAWERS =
   "There are two drawers. team is shared with every agent of the team: use it only for a fact about a system, code, a process, the domain or the product. " +

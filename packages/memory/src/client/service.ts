@@ -70,6 +70,9 @@ const ANSWER_TIMEOUT_MS = 24 * 60 * 60 * 1000;
 const neverArrived = (request: MemoryRequest, outcome: Outcome): boolean =>
   request.action === "undo" && outcome.status === "held" && !outcome.slug;
 
+export const reasonOf = (outcome: Outcome): string =>
+  safeLine(outcome.reason, REASON_CHARS).replace(/[.\s]+$/, "");
+
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function draftMemory(input: SaveInput, existing: string | null): MemoryDocument {
@@ -172,6 +175,7 @@ export class MemoryService {
     if (entry.request.action === "undo" && outcome.status === "undone") {
       await this.outbox.remove(entry.request.request);
     }
+    if (!rejected && !nothingToUndo) await this.team?.refresh(true);
     if (!late) return;
     if (nothingToUndo) {
       await this.outbox.notify("Your earlier undo is done: that save never reached the team.");
@@ -179,7 +183,7 @@ export class MemoryService {
     }
     const subject = outcome.slug ? `the team memory "${outcome.slug}"` : "a team request";
     const notice = rejected
-      ? `Your earlier request about ${subject} was not applied: ${safeLine(outcome.reason, REASON_CHARS)}. It is kept in ${this.outbox.returnedPath(entry.id)}.`
+      ? `Your earlier request about ${subject} was not applied: ${reasonOf(outcome)}. It is kept in ${this.outbox.returnedPath(entry.id)}.`
       : `Your earlier request about ${subject} was applied: ${outcome.status}. Request id ${entry.id}.`;
     await this.outbox.notify(notice);
   }
