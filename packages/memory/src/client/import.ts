@@ -96,8 +96,6 @@ async function readJournal(path: string): Promise<Journal> {
   }
 }
 
-const said = (outcome: Outcome): string => `${outcome.status}: ${flatten(outcome.reason)}`;
-
 export async function importFolder(
   service: MemoryService,
   { folder, topicFromIndex }: ImportOptions,
