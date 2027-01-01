@@ -91,6 +91,29 @@ describe("team on S3", () => {
     expect(result).toContain("Not applied: It is a preference.");
   });
 
+  it("ends the reason with one period", async () => {
+    reviewerOnline();
+    verdict.mockResolvedValueOnce({ decision: "hold", reason: "It is a preference." });
+
+    const result = text(await new MemoryTools(serviceOf()).save(fact()));
+
+    expect(result).toContain("Not applied: It is a preference. Nothing changed");
+  });
+
+  it("shows a save to its author right away, and stops showing it after the undo", async () => {
+    reviewerOnline();
+    const service = serviceOf();
+    const tools = new MemoryTools(service);
+    await service.refresh();
+
+    const saved = text(await tools.save(fact()));
+    expect(text(await tools.read({ slug: "deploy-order" }))).toContain("Run the migration");
+
+    const request = /memory_undo with request "([^"]+)"/.exec(saved)?.[1] ?? "";
+    await tools.undo({ request });
+    expect(text(await tools.read({ slug: "deploy-order" }))).toContain("There is no memory named");
+  });
+
   it("reports later a request that got no answer in time", async () => {
     const service = serviceOf();
     const result = await service.save(fact());
