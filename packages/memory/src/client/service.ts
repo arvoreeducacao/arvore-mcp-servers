@@ -251,6 +251,9 @@ export class MemoryService {
   async undo(request: string): Promise<Submission | { status: "cancelled"; id: string }> {
     if (!isRequestId(request)) throw new InputError("request must be the id of a team save");
     const queued = await this.outbox.get(request);
+    if (queued?.maybeSent && queued.request.action !== "save") {
+      throw new InputError("only a team save can be taken back, and that request may be under way already");
+    }
     if (queued && !queued.sentAt && queued.team === this.team?.url) {
       await this.outbox.remove(request);
       if (!queued.maybeSent) return { status: "cancelled", id: request };

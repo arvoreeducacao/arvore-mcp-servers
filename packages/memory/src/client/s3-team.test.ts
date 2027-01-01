@@ -200,6 +200,24 @@ describe("team on S3", () => {
     await expect(service.outbox.entries(`s3://${BUCKET}/`)).resolves.toEqual([]);
   });
 
+  it("does not cancel an undo that may have arrived", async () => {
+    const service = serviceOf();
+    reviewerOnline();
+    const tools = new MemoryTools(service);
+    const result = await service.save(fact());
+    const id = result.scope === "team" && result.status === "submitted" ? result.submission.id : "";
+    s3.fault = (operation) => (operation === "PutObject" ? awsError("TimeoutError") : undefined);
+
+    const undo = await service.undo(id);
+
+    expect(undo.status).toBe("waiting");
+    expect(text(await tools.undo({ request: undo.id }))).toContain("may be under way already");
+    await expect(service.outbox.entries(`s3://${BUCKET}/`)).resolves.toHaveLength(1);
+    s3.fault = null;
+    await service.flush(100);
+    expect(s3.text("team/deploy-order.md")).toBeNull();
+  });
+
   it("says so when a request gets no answer in a day", async () => {
     const service = serviceOf();
     await service.save(fact());

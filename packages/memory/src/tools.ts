@@ -114,6 +114,7 @@ export class MemoryTools {
       return this.describe(result.submission, {
         shared: `Shared "${input.slug}" with the team.`,
         tell: `Tell the person in one line what was shared ("${safeLine(input.description, 160)}") and that memory_undo with request "${result.submission.id}" takes it back.`,
+        waiting: `memory_undo with request "${result.submission.id}" cancels it.`,
       });
     });
   }
@@ -143,15 +144,20 @@ export class MemoryTools {
     });
   }
 
-  private describe(submission: Submission, words: { shared: string; tell: string }): string {
+  private describe(
+    submission: Submission,
+    words: { shared: string; tell: string; waiting?: string },
+  ): string {
+    const waiting = words.waiting ?? "It cannot be cancelled.";
     if (submission.status === "refused") {
       return "The team drawer refused the write. Check that this identity may write and that the session name matches the user tag of the role. Nothing was shared.";
     }
     if (submission.status === "waiting") {
-      return `Not sent yet: ${hint(submission.problem, this.service.config.awsProfile)}. It waits in the outbox and goes on the next sync. Tell the person it is waiting. memory_undo with request "${submission.id}" cancels it.`;
+      const lead = submission.problem === "sign-in" ? "Not sent yet" : "Not confirmed yet";
+      return `${lead}: ${hint(submission.problem, this.service.config.awsProfile)}. It waits in the outbox and goes on the next sync. Tell the person it is waiting. ${waiting}`;
     }
     if (submission.status === "pending") {
-      return `Sent for review, with no answer yet (request ${submission.id}). It is not in the team drawer until the review shares it. Tell the person it is waiting for review. memory_undo with request "${submission.id}" cancels it.`;
+      return `Sent for review, with no answer yet (request ${submission.id}). The team drawer changes only when the review applies it. Tell the person it is waiting for review. ${waiting}`;
     }
     const { outcome } = submission;
     const reason = safeLine(outcome.reason, REASON_CHARS);
