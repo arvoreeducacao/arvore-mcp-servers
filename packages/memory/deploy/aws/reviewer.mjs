@@ -418,10 +418,10 @@ function indexEntry(slug, content) {
 var join = (lines) => lines.map((line) => `${line.text}
 `).join("");
 var fits = (lines, limits) => lines.length <= limits.maxLines && byteLength(join(lines)) <= limits.maxBytes;
-function group(heading, entries) {
+function group(heading, entries, write) {
   return [
     { text: `## ${heading}`, memories: 0 },
-    ...entries.map((entry) => ({ text: indexLine(entry.slug, entry.description), memories: 1 }))
+    ...entries.map((entry) => ({ text: write(entry.slug, entry.description), memories: 1 }))
   ];
 }
 function truncate(lines, limits) {
@@ -436,7 +436,7 @@ function truncate(lines, limits) {
   }
   return hidden ? [...kept, notice()] : kept;
 }
-function buildIndex(entries, limits = DEFAULT_LIMITS) {
+function buildIndex(entries, limits = DEFAULT_LIMITS, write = indexLine) {
   const sorted = entries.slice().sort((a, b) => byText(a.slug, b.slug));
   const byTopic = new Map();
   const loose = [];
@@ -448,15 +448,15 @@ function buildIndex(entries, limits = DEFAULT_LIMITS) {
     byTopic.set(entry.topic, [...byTopic.get(entry.topic) ?? [], entry]);
   }
   const names = [...byTopic.keys()].sort(byText);
-  const topics = new Map(names.map((name) => [name, join(group(name, byTopic.get(name) ?? []))]));
+  const topics = new Map(names.map((name) => [name, join(group(name, byTopic.get(name) ?? [], indexLine))]));
   const collapsed = new Set();
   const render = () => [
     ...names.filter((name) => collapsed.has(name)).map((name) => {
       const count = byTopic.get(name)?.length ?? 0;
       return { text: `- [${name}](topics/${name}.md) — ${count} memories`, memories: count };
     }),
-    ...names.filter((name) => !collapsed.has(name)).flatMap((name) => group(name, byTopic.get(name) ?? [])),
-    ...loose.length ? group("(no topic)", loose) : []
+    ...names.filter((name) => !collapsed.has(name)).flatMap((name) => group(name, byTopic.get(name) ?? [], write)),
+    ...loose.length ? group("(no topic)", loose, write) : []
   ];
   const biggestFirst = names.slice().sort((a, b) => {
     const count = (byTopic.get(b)?.length ?? 0) - (byTopic.get(a)?.length ?? 0);

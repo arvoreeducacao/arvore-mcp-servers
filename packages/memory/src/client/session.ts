@@ -1,5 +1,5 @@
 import { INDEX_MAX_LINES } from "../core/contract.js";
-import { buildIndex, indexEntry, type IndexEntry } from "../core/memory-index.js";
+import { buildIndex, indexEntry, shortIndexLine, type IndexEntry } from "../core/memory-index.js";
 import { describeFreshness } from "./freshness.js";
 import { frameTeamText } from "./frame.js";
 import type { MemoryService } from "./service.js";
@@ -19,7 +19,7 @@ async function compactTeamIndex(service: MemoryService, maxBytes: number): Promi
     const entry = raw ? indexEntry(slug, raw) : null;
     if (entry) entries.push(entry);
   }
-  return buildIndex(entries, { maxLines: INDEX_MAX_LINES, maxBytes }).index;
+  return buildIndex(entries, { maxLines: INDEX_MAX_LINES, maxBytes }, shortIndexLine).index;
 }
 
 function cutLines(text: string, maxChars: number, rest: string): string {

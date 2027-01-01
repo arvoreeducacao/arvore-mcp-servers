@@ -20,6 +20,8 @@ export interface IndexLimits {
   maxBytes: number;
 }
 
+export type LineWriter = (slug: string, description: string) => string;
+
 export interface BuiltIndex {
   index: string;
   topics: Map<string, string>;
@@ -30,12 +32,16 @@ interface Line {
   memories: number;
 }
 
+const SHORT_DESCRIPTION_CHARS = 80;
 const DEFAULT_LIMITS: IndexLimits = { maxLines: INDEX_MAX_LINES, maxBytes: INDEX_MAX_BYTES };
 
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
-export const indexLine = (slug: string, description: string): string =>
+export const indexLine: LineWriter = (slug, description) =>
   `- [${slug}](${slug}.md) — ${safeLine(description, INDEX_DESCRIPTION_CHARS)}`;
+
+export const shortIndexLine: LineWriter = (slug, description) =>
+  `- ${slug}: ${safeLine(description, SHORT_DESCRIPTION_CHARS)}`;
 
 export function indexEntry(slug: string, content: string): IndexEntry | null {
   if (!isSlug(slug)) return null;
@@ -53,10 +59,10 @@ const join = (lines: Line[]): string => lines.map((line) => `${line.text}\n`).jo
 const fits = (lines: Line[], limits: IndexLimits): boolean =>
   lines.length <= limits.maxLines && byteLength(join(lines)) <= limits.maxBytes;
 
-function group(heading: string, entries: IndexEntry[]): Line[] {
+function group(heading: string, entries: IndexEntry[], write: LineWriter): Line[] {
   return [
     { text: `## ${heading}`, memories: 0 },
-    ...entries.map((entry) => ({ text: indexLine(entry.slug, entry.description), memories: 1 })),
+    ...entries.map((entry) => ({ text: write(entry.slug, entry.description), memories: 1 })),
   ];
 }
 
@@ -73,7 +79,11 @@ function truncate(lines: Line[], limits: IndexLimits): Line[] {
   return hidden ? [...kept, notice()] : kept;
 }
 
-export function buildIndex(entries: IndexEntry[], limits: IndexLimits = DEFAULT_LIMITS): BuiltIndex {
+export function buildIndex(
+  entries: IndexEntry[],
+  limits: IndexLimits = DEFAULT_LIMITS,
+  write: LineWriter = indexLine,
+): BuiltIndex {
   const sorted = entries.slice().sort((a, b) => byText(a.slug, b.slug));
   const byTopic = new Map<string, IndexEntry[]>();
   const loose: IndexEntry[] = [];
@@ -86,7 +96,7 @@ export function buildIndex(entries: IndexEntry[], limits: IndexLimits = DEFAULT_
   }
 
   const names = [...byTopic.keys()].sort(byText);
-  const topics = new Map(names.map((name) => [name, join(group(name, byTopic.get(name) ?? []))]));
+  const topics = new Map(names.map((name) => [name, join(group(name, byTopic.get(name) ?? [], indexLine))]));
   const collapsed = new Set<string>();
 
   const render = (): Line[] => [
@@ -98,8 +108,8 @@ export function buildIndex(entries: IndexEntry[], limits: IndexLimits = DEFAULT_
       }),
     ...names
       .filter((name) => !collapsed.has(name))
-      .flatMap((name) => group(name, byTopic.get(name) ?? [])),
-    ...(loose.length ? group("(no topic)", loose) : []),
+      .flatMap((name) => group(name, byTopic.get(name) ?? [], write)),
+    ...(loose.length ? group("(no topic)", loose, write) : []),
   ];
 
   const biggestFirst = names.slice().sort((a, b) => {

@@ -185,7 +185,7 @@ describe("session index", () => {
   it("prints both drawers inside the limit of a hook", async () => {
     const service = serviceOf();
     await service.save(fact("personal", { slug: "my-habit" }));
-    for (let number = 0; number < 90; number++) {
+    for (let number = 0; number < 150; number++) {
       await service.save(
         fact("team", { slug: `fact-${number}`, description: "d".repeat(150), topic: number % 2 ? "api" : "web" }),
       );
@@ -194,7 +194,8 @@ describe("session index", () => {
     const output = await sessionIndex(service, { teamOnly: false, maxChars: 9_500 });
 
     expect(output.length).toBeLessThanOrEqual(9_500);
-    expect(output).toContain("(topics/api.md) — 45 memories");
+    expect(output).toContain("(topics/api.md) — 75 memories");
+    expect(output).toContain(`- fact-0: ${"d".repeat(79)}…\n`);
     expect(output).toContain("my-habit");
     const teamOnly = await sessionIndex(service, { teamOnly: true, maxChars: 9_500 });
     expect(teamOnly).not.toContain("my-habit");
