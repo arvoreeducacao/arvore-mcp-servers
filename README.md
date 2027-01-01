@@ -187,16 +187,16 @@ Google Sheets integration — read, write, reshape and format spreadsheets.
 
 ### [@arvoretech/memory-mcp](./packages/memory)
 
-Team memory — persistent knowledge base with semantic search for AI-assisted development.
+One folder of plain Markdown that every coding agent of a team reads. No database, no vectors, no server to run.
 
 **Features:**
 
-- Semantic search across team memories using local embeddings
-- Multilingual support (Portuguese + English) via `paraphrase-multilingual-MiniLM-L12-v2`
-- Categories: decisions, conventions, incidents, domain, gotchas
-- Create, archive, and remove memories via MCP tools
-- Embedding cache for fast startup
-- Keyword fallback when embeddings are unavailable
+- A personal drawer on your computer and an optional team drawer on S3 or a shared folder
+- Team saves on S3 go through a reviewer function with fixed secret checks and an AI review
+- Generated index, small enough to load at session start
+- MCP tools to list, read, search, save, remove and undo
+- Command line for session-start hooks, sync and import
+- Includes the OpenTofu module for the AWS side and a skill for agents
 
 ### [@arvoretech/runtime-lens-mcp](./packages/runtime-lens)
 
@@ -555,12 +555,9 @@ Add to your Claude Desktop configuration file:
         "GMAIL_MCP_ALLOW_SEND": "false"
       }
     },
-    "team-memory": {
+    "memory": {
       "command": "npx",
-      "args": ["-y", "@arvoretech/memory-mcp"],
-      "env": {
-        "MEMORY_PATH": "./memories"
-      }
+      "args": ["-y", "@arvoretech/memory-mcp"]
     },
     "runtime-lens": {
       "command": "npx",
