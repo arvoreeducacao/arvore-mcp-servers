@@ -36,19 +36,29 @@ describe("DatadogClient", () => {
     mockHostsApi = { listHosts: vi.fn() };
 
     (v1.MetricsApi as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-      () => mockMetricsApi
+      function () {
+        return mockMetricsApi;
+      }
     );
     (v2.LogsApi as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-      () => mockLogsApi
+      function () {
+        return mockLogsApi;
+      }
     );
     (
       v1.DashboardsApi as unknown as ReturnType<typeof vi.fn>
-    ).mockImplementation(() => mockDashboardsApi);
+    ).mockImplementation(function () {
+        return mockDashboardsApi;
+      });
     (v1.MonitorsApi as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-      () => mockMonitorsApi
+      function () {
+        return mockMonitorsApi;
+      }
     );
     (v1.HostsApi as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-      () => mockHostsApi
+      function () {
+        return mockHostsApi;
+      }
     );
 
     datadogClient = new DatadogClient({

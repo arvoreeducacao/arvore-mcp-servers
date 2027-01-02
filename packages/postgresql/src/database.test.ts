@@ -13,7 +13,9 @@ vi.mock("pg", () => ({
 
 const getAuthToken = vi.fn();
 vi.mock("@aws-sdk/rds-signer", () => ({
-  Signer: vi.fn().mockImplementation(() => ({ getAuthToken })),
+  Signer: vi.fn().mockImplementation(function () {
+    return { getAuthToken };
+  }),
 }));
 
 describe("PostgreSQLConnection", () => {
@@ -32,7 +34,9 @@ describe("PostgreSQLConnection", () => {
       end: vi.fn().mockResolvedValue(undefined),
     };
     (pg.Client as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-      () => mockClient
+      function () {
+        return mockClient;
+      }
     );
 
     connection = new PostgreSQLConnection({
@@ -332,7 +336,9 @@ describe("PostgreSQLConnection with IAM auth", () => {
       end: vi.fn().mockResolvedValue(undefined),
     };
     (pg.Client as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-      () => mockClient
+      function () {
+        return mockClient;
+      }
     );
   });
 
