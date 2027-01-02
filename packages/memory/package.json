@@ -1,6 +1,6 @@
 {
   "name": "@arvoretech/memory-mcp",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Plain Markdown memory for coding agents: a personal drawer and a drawer shared by a team, in a bucket or a folder",
   "main": "dist/index.js",
   "type": "module",
@@ -30,7 +30,7 @@
     "@aws-sdk/client-sts": "^3.920.0",
     "@aws-sdk/credential-providers": "^3.920.0",
     "@modelcontextprotocol/sdk": "~1.32.1",
-    "zod": "^3.22.4"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@types/node": "^20.10.0",
