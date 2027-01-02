@@ -187,16 +187,15 @@ Google Sheets integration — read, write, reshape and format spreadsheets.
 
 ### [@arvoretech/memory-mcp](./packages/memory)
 
-One folder of plain Markdown that every coding agent of a team reads. No database, no vectors, no server to run.
+One folder of plain Markdown that every coding agent of a team reads and writes. An MCP server and a bucket: no database, no vectors, no AI key.
 
 **Features:**
 
 - A personal drawer on your computer and an optional team drawer on S3 or a shared folder
-- Team saves on S3 go through a reviewer function with fixed secret checks and an AI review
-- Generated index, small enough to load at session start
+- Works with any agent that speaks MCP, and introduces itself when the agent connects, with no hook to install
+- Secret checks before a save leaves the computer
 - MCP tools to list, read, search, save, remove and undo
-- Command line for session-start hooks, sync and import
-- Includes the OpenTofu module for the AWS side and a skill for agents
+- Includes a skill for agents
 
 ### [@arvoretech/runtime-lens-mcp](./packages/runtime-lens)
 

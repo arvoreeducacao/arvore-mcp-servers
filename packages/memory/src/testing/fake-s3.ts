@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 interface Version {
   id: string;
   body: string | null;
-  metadata: Record<string, string>;
+  at: Date;
 }
 
 interface Command {
@@ -11,84 +11,94 @@ interface Command {
   input: Record<string, unknown>;
 }
 
-const failure = (name: string): Error => Object.assign(new Error(name), { name });
+interface Input {
+  Key?: string;
+  Prefix?: string;
+  Body?: string;
+  VersionId?: string;
+  IfMatch?: string;
+  IfNoneMatch?: string;
+}
+
+export const awsError = (name: string): Error => Object.assign(new Error(name), { name });
+
+const tagOf = (body: string): string => `"${createHash("md5").update(body).digest("hex")}"`;
 
 export class FakeS3 {
   readonly objects = new Map<string, Version[]>();
-  readonly calls: Array<{ operation: string; key: string }> = [];
-  fault: ((operation: string, key: string) => Error | undefined) | null = null;
-  after: ((operation: string, key: string) => Promise<void>) | null = null;
+  readonly calls: string[] = [];
+  fault: ((operation: string) => Error | undefined) | null = null;
+  before: ((operation: string) => void) | null = null;
   private counter = 0;
 
-  private latest(key: string): Version | undefined {
-    return this.objects.get(key)?.at(-1);
-  }
-
-  put(key: string, body: string, metadata: Record<string, string> = {}): void {
+  private add(key: string, body: string | null): void {
     this.counter += 1;
     const versions = this.objects.get(key) ?? [];
-    versions.push({ id: `v${this.counter}`, body, metadata });
+    versions.push({ id: `v${this.counter}`, body, at: new Date(this.counter * 1000) });
     this.objects.set(key, versions);
   }
 
+  put(key: string, body: string): void {
+    this.add(key, body);
+  }
+
   text(key: string): string | null {
-    return this.latest(key)?.body ?? null;
-  }
-
-  keys(prefix = ""): string[] {
-    return [...this.objects.keys()]
-      .filter((key) => key.startsWith(prefix) && this.latest(key)?.body != null)
-      .sort();
-  }
-
-  writes(prefix: string): number {
-    return this.calls.filter((call) => call.operation === "PutObject" && call.key.startsWith(prefix)).length;
+    return this.objects.get(key)?.at(-1)?.body ?? null;
   }
 
   async send(command: Command): Promise<unknown> {
     const operation = command.constructor.name.replace(/Command$/, "");
-    const input = command.input as {
-      Key?: string;
-      Prefix?: string;
-      Body?: string;
-      VersionId?: string;
-      Metadata?: Record<string, string>;
-    };
+    const input = command.input as Input;
     const key = input.Key ?? input.Prefix ?? "";
-    const fault = this.fault?.(operation, key);
+    const fault = this.fault?.(operation);
     if (fault) throw fault;
-    this.calls.push({ operation, key });
+    this.calls.push(operation);
+    this.before?.(operation);
 
     if (operation === "PutObject") {
-      this.put(key, input.Body ?? "", input.Metadata ?? {});
-      await this.after?.(operation, key);
+      const current = this.text(key);
+      if (input.IfNoneMatch === "*" && current !== null) throw awsError("PreconditionFailed");
+      if (input.IfMatch && (current === null || tagOf(current) !== input.IfMatch)) {
+        throw awsError("PreconditionFailed");
+      }
+      this.add(key, input.Body ?? "");
       return {};
     }
     if (operation === "DeleteObject") {
-      this.counter += 1;
-      this.objects.get(key)?.push({ id: `v${this.counter}`, body: null, metadata: {} });
+      this.add(key, null);
       return {};
     }
     if (operation === "ListObjectsV2") {
+      const names = [...this.objects.keys()].filter((name) => name.startsWith(key) && this.text(name) !== null);
       return {
         IsTruncated: false,
-        Contents: this.keys(key).map((name) => {
+        Contents: names.sort().map((name) => {
           const body = this.text(name) ?? "";
-          return { Key: name, ETag: createHash("md5").update(body).digest("hex"), Size: Buffer.byteLength(body) };
+          return { Key: name, ETag: tagOf(body), Size: Buffer.byteLength(body) };
         }),
       };
     }
+    if (operation === "ListObjectVersions") {
+      const all = [...this.objects].filter(([name]) => name.startsWith(key)).flatMap(([name, versions]) =>
+        versions.map((version, index) => ({
+          Key: name,
+          VersionId: version.id,
+          LastModified: version.at,
+          IsLatest: index === versions.length - 1,
+          removed: version.body === null,
+        })),
+      );
+      return {
+        Versions: all.filter((version) => !version.removed),
+        DeleteMarkers: all.filter((version) => version.removed),
+      };
+    }
+    const versions = this.objects.get(key) ?? [];
     const version = input.VersionId
-      ? this.objects.get(key)?.find((candidate) => candidate.id === input.VersionId)
-      : this.latest(key);
-    const body = version?.body;
-    if (!version || body == null) throw failure("NoSuchKey");
-    return {
-      Body: { transformToString: async () => body },
-      VersionId: version.id,
-      Metadata: version.metadata,
-    };
+      ? versions.find((candidate) => candidate.id === input.VersionId)
+      : versions.at(-1);
+    if (version?.body == null) throw awsError("NoSuchKey");
+    const { body } = version;
+    return { Body: { transformToString: async () => body }, ETag: tagOf(body) };
   }
 }
-
-export const awsError = failure;

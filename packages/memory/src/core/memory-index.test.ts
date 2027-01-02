@@ -51,7 +51,7 @@ describe("index", () => {
 
   it("collapses the biggest topic first until it fits", () => {
     const { index, topics } = buildIndex([...many("big", 170), ...many("small", 20)]);
-    expect(index.startsWith("- [big](topics/big.md) — 170 memories\n## small\n")).toBe(true);
+    expect(index.startsWith('- big: 170 memories, open them with memory_list topic "big"\n## small\n')).toBe(true);
     expect(topics.get("big")?.split("\n")).toHaveLength(172);
     expect(sizeOf(index).lines).toBeLessThanOrEqual(180);
   });
@@ -59,13 +59,13 @@ describe("index", () => {
   it("stays inside the byte limit", () => {
     const { index } = buildIndex([...many("one", 90, "d".repeat(160)), ...many("two", 80, "d".repeat(160))]);
     expect(sizeOf(index).bytes).toBeLessThanOrEqual(24 * 1024);
-    expect(index).toContain("- [one](topics/one.md) — 90 memories");
+    expect(index).toContain("- one: 90 memories");
   });
 
   it("says how many are left out when memories without a topic do not fit", () => {
     const { index } = buildIndex([...many(null, 300), ...many("api", 5)]);
     expect(sizeOf(index).lines).toBeLessThanOrEqual(180);
-    expect(index).toContain("- [api](topics/api.md) — 5 memories");
+    expect(index).toContain("- api: 5 memories");
     const listed = index.split("\n").filter((line) => line.startsWith("- [loose-")).length;
     expect(index).toContain(`- ${300 - listed} more memories are not listed here`);
   });

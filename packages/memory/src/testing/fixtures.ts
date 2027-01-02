@@ -9,6 +9,3 @@ export function memoryFile(
     .join("");
   return `---\nname: ${name}\ndescription: ${JSON.stringify(description)}\nmetadata:\n${fields}---\n\n${body}\n`;
 }
-
-export const requestId = (number: number): string =>
-  `00000000-0000-4000-8000-${String(number).padStart(12, "0")}`;
