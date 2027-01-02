@@ -5,7 +5,7 @@ import { MAX_CONTENT_BYTES, MEMORY_TYPES, SCOPES, SLUG_PATTERN, TOPIC_PATTERN } 
 import type { MemoryService } from "./client/service.js";
 import { MemoryTools } from "./tools.js";
 
-export const VERSION = "3.0.0";
+export const VERSION = "3.0.1";
 
 const FIRST_SYNC_MS = 4_000;
 const INSTRUCTIONS_MAX_CHARS = 2_000;
