@@ -20,7 +20,7 @@ export const UpstreamServerConfigSchema = z.object({
   url: z.string().optional(),
   auth: UpstreamAuthSchema.optional(),
 
-  env: z.record(z.string()).default({}),
+  env: z.record(z.string(), z.string()).default({}),
 });
 
 export type UpstreamServerConfig = z.infer<typeof UpstreamServerConfigSchema>;
@@ -80,7 +80,7 @@ export const SchemaParamsSchema = z.object({
 
 export const CallParamsSchema = z.object({
   ref: z.string().min(1),
-  args: z.record(z.unknown()).default({}),
+  args: z.record(z.string(), z.unknown()).default({}),
   page_cursor: z.string().optional(),
   detail: z.boolean().optional().describe("When true, preserves ALL fields and extends text truncation to 1500 chars. Default (false) strips metadata fields and truncates text to 500 chars. Use true when output seems incomplete or you need full data."),
 });

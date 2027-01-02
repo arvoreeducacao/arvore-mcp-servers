@@ -28,7 +28,7 @@ export const MessageMetadataSchema = z.object({
     .min(1, "Event type is required")
     .describe("A unique identifier for the metadata event (e.g. 'task_created', 'deploy_completed')"),
   event_payload: z
-    .record(z.unknown())
+    .record(z.string(), z.unknown())
     .describe("Structured key-value payload for the event. Other apps can read this metadata to trigger automations"),
 });
 

@@ -1,6 +1,6 @@
 {
   "name": "@arvoretech/metabase-mcp",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Metabase MCP Server for querying data, managing cards, dashboards and collections",
   "main": "dist/index.js",
   "type": "module",
@@ -37,6 +37,6 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "~1.32.1",
-    "zod": "^3.22.4"
+    "zod": "^4.6.6"
   }
 }
