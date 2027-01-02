@@ -36,6 +36,8 @@ function passwordAssignment(text: string): boolean {
     if (!quoted && (value.includes("(") || NAME_IN_CODE.test(bare))) continue;
     if (operator === "=" || quoted) return true;
     if (bare.length >= 8 && /[^A-Za-z.\-/]/.test(bare)) return true;
+    const endsLine = /^[^\S\n]*(?:\n|$)/.test(text.slice(match.index + match[0].length));
+    if (endsLine && ((bare.length >= 6 && /\d/.test(bare)) || bare.length >= 16)) return true;
   }
   return false;
 }

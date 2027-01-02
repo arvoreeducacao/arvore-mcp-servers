@@ -1,4 +1,4 @@
-import type { Freshness } from "./backend.js";
+import type { Freshness } from "../team/mirror.js";
 import { hint } from "./errors.js";
 
 export function age(ms: number): string {
