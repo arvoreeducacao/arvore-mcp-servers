@@ -71,7 +71,7 @@ export class MemoryTools {
       }
       if (drawer !== "personal" && this.service.team) {
         const header = await this.teamHeader();
-        const team = await this.service.team.read(slug);
+        const team = await this.service.team.open(slug);
         if (team !== null) blocks.push(`${header}\n${frameTeamText(team)}`);
       }
       return blocks.join("\n\n") || `There is no memory named "${safeLine(slug, 100)}".`;
@@ -149,7 +149,7 @@ export class MemoryTools {
       case "nothing":
         return "There is nothing in the team drawer to change under that name.";
       case "changed":
-        return "Not applied: a teammate changed this memory in the meantime. Read it again, keep what is still true, and save.";
+        return "Not applied: the team has a text under this name that was not read here yet. Open it with memory_read, keep what is still true, and try again.";
       case "other-author":
         return `Not applied: the last change is from ${safeLine(change.author, 64)}. To correct it, save the memory again with the right text.`;
       case "queued":

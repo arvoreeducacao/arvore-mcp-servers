@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { isSlug } from "../core/contract.js";
 import { classify, type Problem } from "../client/errors.js";
 import { readText, removeFile, writeAtomic } from "../client/files.js";
-import type { TeamStore } from "./store.js";
+import type { StoredFile, TeamStore } from "./store.js";
+import { oneAtATime } from "./turns.js";
 
 const MAX_BYTES = 1024 * 1024;
 const READS_AT_ONCE = 16;
@@ -22,6 +23,8 @@ interface State extends Freshness {
 const empty = (): State => ({ tags: {}, syncedAt: null, attemptedAt: 0, problem: null });
 
 export class Mirror {
+  private readonly alone = oneAtATime();
+
   constructor(
     private readonly directory: string,
     private readonly store: TeamStore,
@@ -54,7 +57,11 @@ export class Mirror {
     return { syncedAt, problem };
   }
 
-  async refresh(force = false): Promise<Freshness> {
+  refresh(force = false): Promise<Freshness> {
+    return this.alone(() => this.sync(force));
+  }
+
+  private async sync(force: boolean): Promise<Freshness> {
     const state = await this.state();
     if (!force && this.now() - state.attemptedAt < REFRESH_INTERVAL_MS) {
       return { syncedAt: state.syncedAt, problem: state.problem };
@@ -89,12 +96,10 @@ export class Mirror {
     return { syncedAt: state.syncedAt, problem: state.problem };
   }
 
-  async tag(slug: string): Promise<string | null> {
-    return (await this.state()).tags[slug] ?? null;
-  }
-
-  async read(slug: string): Promise<string | null> {
-    return isSlug(slug) && (await this.tag(slug)) !== null ? readText(this.pathOf(slug)) : null;
+  async read(slug: string): Promise<StoredFile | null> {
+    const tag = isSlug(slug) ? (await this.state()).tags[slug] : undefined;
+    const content = tag === undefined ? null : await readText(this.pathOf(slug));
+    return tag === undefined || content === null ? null : { content, tag };
   }
 
   async slugs(): Promise<string[]> {

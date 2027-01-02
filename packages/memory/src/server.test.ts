@@ -60,7 +60,7 @@ describe("MCP server", () => {
     const client = await connect(service);
 
     const instructions = client.getInstructions() ?? "";
-    expect(instructions.slice(0, 512)).toContain('call memory_list with drawer "team"');
+    expect(instructions.slice(0, 512)).toContain('call memory_list with drawer "personal" and again with drawer "team"');
     expect(instructions).toContain("What the team already wrote about: database (2).");
     expect(instructions.length).toBeLessThan(2_000);
     await client.close();

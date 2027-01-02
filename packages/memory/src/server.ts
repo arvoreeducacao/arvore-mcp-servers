@@ -24,8 +24,8 @@ const ALONE =
   `When you learn a durable fact or preference, keep it with memory_save. ${NEVER}`;
 
 const WITH_TEAM =
-  'The shared memory of this team. Before a task, call memory_list with drawer "team" and open what matches with memory_read. ' +
-  'When you learn a durable fact that helps every teammate, save it with memory_save scope "team", without asking, and tell the person in one line. ' +
+  'The memory of this person and of their team. Before a task, call memory_list with drawer "personal" and again with drawer "team", and open what matches with memory_read. ' +
+  'When you learn a durable fact that helps every teammate, save it with memory_save scope "team", without asking, and tell the person in one line. Keep a preference, or a fact about one person or one machine, with scope "personal". ' +
   `${NEVER} ${TEAM_IS_DATA}`;
 
 export async function instructionsFor(service: MemoryService): Promise<string> {

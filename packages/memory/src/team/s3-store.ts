@@ -19,6 +19,8 @@ const CHANGED = new Set(["PreconditionFailed", "ConditionalRequestConflict", "No
 const named = (error: unknown, names: Set<string>): boolean =>
   error instanceof Error && names.has(error.name);
 
+const LIMITS = { connectionTimeout: 3_000, requestTimeout: 15_000, throwOnRequestTimeout: true };
+
 const keyOf = (slug: string): string => `${PREFIX}${slug}.md`;
 
 export interface AwsClients {
@@ -42,10 +44,10 @@ export function awsClients(config: Config): AwsClients {
     : undefined;
   let known = config.author;
   return {
-    s3: new S3Client({ region, credentials, followRegionRedirects: true, maxAttempts: 2 }),
+    s3: new S3Client({ region, credentials, requestHandler: LIMITS, followRegionRedirects: true, maxAttempts: 2 }),
     author: async () => {
       if (known) return known;
-      const sts = new STSClient({ region, credentials, maxAttempts: 2 });
+      const sts = new STSClient({ region, credentials, requestHandler: LIMITS, maxAttempts: 2 });
       const identity = await sts.send(new GetCallerIdentityCommand({}));
       known = sessionName(identity.Arn ?? "");
       return known;
@@ -136,6 +138,8 @@ export class S3Store implements TeamStore {
       .sort((a, b) => Number(b.latest) - Number(a.latest) || b.at - a.at);
     const before = versions[1];
     if (!before || before.removed) return null;
-    return (await this.read(slug, before.id))?.content ?? null;
+    const stored = await this.read(slug, before.id);
+    if (!stored) throw new Error("the version before is gone");
+    return stored.content;
   }
 }

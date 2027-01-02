@@ -12,7 +12,7 @@ agent ── memory_save ──▶ MCP server on your computer ──▶ bucket/
 agent ◀─ memory_read ── copy on your computer ◀── what teammates saved
 ```
 
-Any agent that speaks MCP can use it. When it connects, the server introduces itself: it tells the agent to look at the team memory before a task, and what the team already wrote about. There is no hook and no script to install.
+Any agent that speaks MCP can use it. When it connects, the server introduces itself: it tells the agent to look at both drawers before a task, and what the team already wrote about. There is no hook and no script to install.
 
 ## Quick start
 
@@ -121,10 +121,12 @@ Memories go to `team/` inside it, and earlier versions to `history/`.
 
 ## One personal drawer for every agent
 
-Claude Code already keeps its own memories in a folder. Two ways to share that folder with the other agents:
+Claude Code keeps its own memories in a folder. To have one personal memory in every agent:
 
-- Set `MEMORY_PERSONAL_DIR=claude-code`. The personal drawer becomes the folder Claude Code uses for the project where the server starts.
-- Or point Claude Code at the drawer, in `~/.claude/settings.json`: `{ "autoMemoryDirectory": "~/.memory-mcp/personal" }`. All projects then share one folder.
+1. Set `MEMORY_PERSONAL_DIR=claude-code`. The personal drawer becomes the folder Claude Code uses for the project where the server starts, so nothing is lost.
+2. Turn off the memory of the agent itself. In Claude Code, put `{ "autoMemoryEnabled": false }` in `.claude/settings.json`. In Codex it is off by default.
+
+To keep the memory of Claude Code on, skip step 2. Both then use the same folder.
 
 ## Skill
 
@@ -176,9 +178,9 @@ The list that agents see is built on each computer from these files. Nothing els
 
 ## How it behaves
 
-- **Two agents save the same memory.** The write only goes through if nobody changed the file since this computer last copied it. Otherwise the agent is told to read it again.
-- **No sign-in or no network.** Reading works from the local copy, and the answer says how old it is and how to sign in. A team save waits on the computer and goes later.
-- **A wrong memory.** Anyone in the team can correct or remove it. The bucket keeps every version, and `memory_undo` brings the last one back.
+- **Two agents save the same memory.** A save over an existing memory only goes through if the agent read its current text first, and nobody changed it since. Otherwise the agent is told to read it again.
+- **No sign-in or no network.** Reading works from the local copy, and the answer says how old it is and how to sign in. A team save waits on the computer and goes later. If it cannot go, the text stays in a file, and the agent is told where.
+- **A wrong memory.** Anyone in the team can correct or remove it. The bucket keeps every version. `memory_undo` takes back your own last change, or a removal.
 
 ## Security
 

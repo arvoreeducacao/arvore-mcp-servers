@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
-import { lstat, realpath, stat } from "node:fs/promises";
+import { lstat, mkdir, realpath, stat, writeFile } from "node:fs/promises";
 import { userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { isAuthor, isSlug } from "../core/contract.js";
 import { slugify } from "../core/text.js";
 import { fileNames, readText, removeFile, writeAtomic } from "../client/files.js";
 import { ChangedError, type ListedFile, type StoredFile, type TeamStore } from "./store.js";
+
+const LOCK_MS = 30_000;
 
 const tagOf = (content: string): string => createHash("sha256").update(content).digest("hex");
 
@@ -75,18 +77,38 @@ export class FolderStore implements TeamStore {
     await writeAtomic(join(this.historyOf(slug), `${at}.md`), current?.content ?? "");
   }
 
-  async write(slug: string, content: string, expected: string | null): Promise<void> {
+  private async locked(slug: string, work: () => Promise<void>): Promise<void> {
     await this.reach();
-    const current = await this.read(slug);
-    if ((current?.tag ?? null) !== expected) throw new ChangedError();
-    await this.keep(slug, current);
-    await writeAtomic(this.pathOf(slug), content);
+    await mkdir(this.directory, { recursive: true });
+    const lock = `${this.pathOf(slug)}.lock`;
+    const held = await stat(lock).catch(() => null);
+    if (held && Date.now() - held.mtimeMs > LOCK_MS) await removeFile(lock);
+    try {
+      await writeFile(lock, "", { flag: "wx" });
+    } catch (error) {
+      throw (error as { code?: string }).code === "EEXIST" ? new ChangedError() : error;
+    }
+    try {
+      await work();
+    } finally {
+      await removeFile(lock);
+    }
   }
 
-  async remove(slug: string): Promise<void> {
-    await this.reach();
-    await this.keep(slug, await this.read(slug));
-    await removeFile(this.pathOf(slug));
+  write(slug: string, content: string, expected: string | null): Promise<void> {
+    return this.locked(slug, async () => {
+      const current = await this.read(slug);
+      if ((current?.tag ?? null) !== expected) throw new ChangedError();
+      await this.keep(slug, current);
+      await writeAtomic(this.pathOf(slug), content);
+    });
+  }
+
+  remove(slug: string): Promise<void> {
+    return this.locked(slug, async () => {
+      await this.keep(slug, await this.read(slug));
+      await removeFile(this.pathOf(slug));
+    });
   }
 
   async previous(slug: string): Promise<string | null> {
