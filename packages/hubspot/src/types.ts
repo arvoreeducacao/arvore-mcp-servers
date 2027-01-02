@@ -27,7 +27,7 @@ export const GetObjectParamsSchema = z.object({
 
 export const CreateObjectParamsSchema = z.object({
   objectType: CrmObjectTypeSchema,
-  properties: z.record(z.union([z.string(), z.number(), z.boolean(), z.null()])).describe("Property values for the new record"),
+  properties: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).describe("Property values for the new record"),
   associations: z
     .array(
       z.object({
@@ -47,7 +47,7 @@ export const UpdateObjectParamsSchema = z.object({
   objectType: CrmObjectTypeSchema,
   objectId: z.string().min(1, "objectId is required"),
   idProperty: z.string().optional(),
-  properties: z.record(z.union([z.string(), z.number(), z.boolean(), z.null()])),
+  properties: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
 });
 
 export const DeleteObjectParamsSchema = z.object({

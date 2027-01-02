@@ -339,7 +339,7 @@ export class PostHogMCPServer {
           name: z.string().describe("Name of the insight"),
           description: z.string().optional().describe("Description"),
           query: z
-            .record(z.unknown())
+            .record(z.string(), z.unknown())
             .optional()
             .describe(
               "PostHog query object with 'kind' field (e.g. TrendsQuery, RetentionQuery)"
@@ -428,7 +428,7 @@ export class PostHogMCPServer {
           "Execute a PostHog query using the query API. Supports TrendsQuery, FunnelsQuery, RetentionQuery, PathsQuery, StickinessQuery, LifecycleQuery, and HogQLQuery.",
         inputSchema: {
           query: z
-            .record(z.unknown())
+            .record(z.string(), z.unknown())
             .describe(
               "PostHog query object. Must include 'kind' field (e.g. TrendsQuery, FunnelsQuery, HogQLQuery)"
             ),

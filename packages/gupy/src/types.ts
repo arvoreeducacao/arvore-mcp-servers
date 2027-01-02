@@ -11,11 +11,11 @@ export const RawRequestParamsSchema = z.object({
       "Path starting with '/api/' (e.g. '/api/v1/jobs', '/api/v2/jobs'). The base host is api.gupy.io."
     ),
   query: z
-    .record(z.union([z.string(), z.number(), z.boolean()]))
+    .record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
     .optional()
     .describe("Query string parameters"),
   body: z
-    .record(z.unknown())
+    .record(z.string(), z.unknown())
     .optional()
     .describe("JSON body for POST/PUT/PATCH/DELETE"),
 });
@@ -201,7 +201,7 @@ export const CreateWebhookParamsSchema = z.object({
     ),
   enabled: z.boolean().optional().default(true),
   headers: z
-    .record(z.string())
+    .record(z.string(), z.string())
     .optional()
     .describe("Optional HTTP headers sent with the webhook"),
 });

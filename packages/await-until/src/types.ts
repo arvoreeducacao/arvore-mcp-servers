@@ -23,7 +23,7 @@ export const AwaitUrlSchema = z.object({
   method: z.enum(["GET", "POST", "HEAD"]).default("GET").describe("HTTP method"),
   expected_status: z.number().optional().describe("Expected HTTP status code (e.g. 200). If omitted, any 2xx is accepted"),
   body_contains: z.string().optional().describe("String that the response body must contain"),
-  headers: z.record(z.string()).optional().describe("Custom headers to send with the request"),
+  headers: z.record(z.string(), z.string()).optional().describe("Custom headers to send with the request"),
   interval_seconds: z.number().min(1).max(300).default(5).describe("Seconds between each poll attempt"),
   timeout_seconds: z.number().min(1).max(3600).default(120).describe("Maximum seconds to wait before giving up"),
 });
@@ -39,7 +39,7 @@ export const AwaitFileSchema = z.object({
 export const AwaitMcpSchema = z.object({
   server_name: z.string().describe("Name of the MCP server as defined in your mcp.json config (e.g. 'datadog', 'slack', 'arvore-mysql')"),
   tool_name: z.string().describe("Name of the MCP tool to call on each poll (e.g. 'search_logs', 'query')"),
-  tool_arguments: z.record(z.unknown()).default({}).describe("Arguments to pass to the MCP tool on each call"),
+  tool_arguments: z.record(z.string(), z.unknown()).default({}).describe("Arguments to pass to the MCP tool on each call"),
   match: McpMatchConditionSchema.default("not_empty"),
   pattern: z.string().optional().describe("String or regex to match against the tool's text output. Required for contains/not_contains/equals/not_equals/regex"),
   interval_seconds: z.number().min(1).max(300).default(10).describe("Seconds between each poll attempt"),

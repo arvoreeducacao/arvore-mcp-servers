@@ -254,7 +254,7 @@ export const InsertPageBreakParamsSchema = z.object({
 export const BatchUpdateParamsSchema = z.object({
   documentId: z.string(),
   requests: z
-    .array(z.record(z.unknown()))
+    .array(z.record(z.string(), z.unknown()))
     .min(1)
     .describe(
       "Array of raw Docs API Request objects (insertText, deleteContentRange, updateTextStyle, updateParagraphStyle, insertTable, insertTableRow, createHeader, createFooter, updateDocumentStyle, ...)"

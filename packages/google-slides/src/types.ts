@@ -121,7 +121,7 @@ export const GetSlideImageParamsSchema = z.object({
 export const BatchUpdateParamsSchema = z.object({
   presentationId: z.string(),
   requests: z
-    .array(z.record(z.unknown()))
+    .array(z.record(z.string(), z.unknown()))
     .min(1)
     .describe(
       "Array of raw Slides API Request objects (createShape, insertText, updateTextStyle, updatePageElementTransform, duplicateObject, updateSlidesPosition, createTable, updateShapeProperties, ...)"

@@ -229,7 +229,7 @@ export const FindReplaceParamsSchema = z.object({
 export const BatchUpdateParamsSchema = z.object({
   spreadsheetId: z.string(),
   requests: z
-    .array(z.record(z.unknown()))
+    .array(z.record(z.string(), z.unknown()))
     .min(1)
     .describe(
       "Array of raw Sheets API Request objects (addChart, mergeCells, addConditionalFormatRule, updateBorders, setDataValidation, addFilterView, autoResizeDimensions, addProtectedRange, ...)"

@@ -53,7 +53,7 @@ export const CreateCardParamsSchema = z.object({
     .describe("Visualization type"),
   description: z.string().optional().describe("Card description"),
   collection_id: z.number().optional().describe("Collection ID to save the card in"),
-  visualization_settings: z.record(z.unknown()).optional().describe("Visualization settings"),
+  visualization_settings: z.record(z.string(), z.unknown()).optional().describe("Visualization settings"),
 });
 
 export type CreateCardParams = z.infer<typeof CreateCardParamsSchema>;
@@ -63,7 +63,7 @@ export const UpdateCardParamsSchema = z.object({
   name: z.string().optional().describe("New card name"),
   description: z.string().optional().describe("New description"),
   display: z.string().optional().describe("New visualization type"),
-  visualization_settings: z.record(z.unknown()).optional().describe("New visualization settings"),
+  visualization_settings: z.record(z.string(), z.unknown()).optional().describe("New visualization settings"),
 });
 
 export type UpdateCardParams = z.infer<typeof UpdateCardParamsSchema>;
@@ -98,7 +98,7 @@ const AsFile = z
 
 export const RunCardQueryParamsSchema = z.object({
   id: z.number().int().positive().describe("Card ID"),
-  parameters: z.array(z.record(z.unknown())).optional().describe("Query parameters"),
+  parameters: z.array(z.record(z.string(), z.unknown())).optional().describe("Query parameters"),
   limit: RowLimit,
   offset: RowOffset,
   as_file: AsFile,
@@ -129,7 +129,7 @@ export const CreateDashboardParamsSchema = z.object({
   name: z.string().min(1).describe("Dashboard name"),
   description: z.string().optional().describe("Dashboard description"),
   collection_id: z.number().optional().describe("Collection ID"),
-  parameters: z.array(z.record(z.unknown())).optional().describe("Dashboard filter parameters"),
+  parameters: z.array(z.record(z.string(), z.unknown())).optional().describe("Dashboard filter parameters"),
 });
 
 export type CreateDashboardParams = z.infer<typeof CreateDashboardParamsSchema>;

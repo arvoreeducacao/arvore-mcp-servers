@@ -13,7 +13,7 @@ export const LogEntrySchema = z.object({
   message: z.string(),
   source: z.string().optional(),
   framework: Framework.optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
   stackTrace: z.string().optional(),
 });
 export type LogEntry = z.infer<typeof LogEntrySchema>;
@@ -25,8 +25,8 @@ export const HttpRequestSchema = z.object({
   url: z.string(),
   statusCode: z.number().optional(),
   duration: z.number().optional(),
-  requestHeaders: z.record(z.string()).optional(),
-  responseHeaders: z.record(z.string()).optional(),
+  requestHeaders: z.record(z.string(), z.string()).optional(),
+  responseHeaders: z.record(z.string(), z.string()).optional(),
   requestBody: z.unknown().optional(),
   responseBody: z.unknown().optional(),
   framework: Framework.optional(),
@@ -39,7 +39,7 @@ export const PerformanceMetricSchema = z.object({
   value: z.number(),
   unit: z.string(),
   timestamp: z.string(),
-  tags: z.record(z.string()).optional(),
+  tags: z.record(z.string(), z.string()).optional(),
 });
 export type PerformanceMetric = z.infer<typeof PerformanceMetricSchema>;
 
@@ -60,7 +60,7 @@ export const ProcessInfoSchema = z.object({
   platform: z.string(),
   arch: z.string(),
   cwd: z.string(),
-  env: z.record(z.string()).optional(),
+  env: z.record(z.string(), z.string()).optional(),
 });
 export type ProcessInfo = z.infer<typeof ProcessInfoSchema>;
 

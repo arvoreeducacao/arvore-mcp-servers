@@ -82,7 +82,7 @@ export const UpdateFlagTargetingParamsSchema = z.object({
   projectKey: z.string().optional(),
   flagKey: z.string().min(1),
   environment: z.string().optional(),
-  instructions: z.array(z.record(z.unknown())).min(1),
+  instructions: z.array(z.record(z.string(), z.unknown())).min(1),
   comment: z.string().optional().default(""),
 });
 

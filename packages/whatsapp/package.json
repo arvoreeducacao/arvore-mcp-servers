@@ -1,6 +1,6 @@
 {
   "name": "@arvoretech/whatsapp-mcp",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "WhatsApp MCP Server using Baileys for sending and reading messages from a single WhatsApp account",
   "main": "dist/index.js",
   "type": "module",
@@ -44,7 +44,7 @@
     "pino": "^10.3.1",
     "qrcode": "^1.5.4",
     "qrcode-terminal": "^0.12.0",
-    "zod": "^3.22.4"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",

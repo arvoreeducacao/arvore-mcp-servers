@@ -50,10 +50,10 @@ importers:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
     devDependencies:
       '@types/node':
         specifier: ^20.10.0
@@ -75,10 +75,10 @@ importers:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
     devDependencies:
       '@types/node':
         specifier: ^20.10.0
@@ -100,10 +100,10 @@ importers:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
     devDependencies:
       '@types/node':
         specifier: ^20.10.0
@@ -153,19 +153,19 @@ importers:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
 
   packages/await-until:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
 
   packages/aws-secrets-manager:
     dependencies:
@@ -189,10 +189,10 @@ importers:
         version: 1.18.2
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
 
   packages/datadog:
     dependencies:
@@ -201,46 +201,46 @@ importers:
         version: 1.46.0
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
 
   packages/db-diagram:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
 
   packages/gmail:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
 
   packages/google-chat:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
 
   packages/google-docs:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
     devDependencies:
       '@types/node':
         specifier: ^20.10.0
@@ -253,19 +253,19 @@ importers:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
 
   packages/google-sheets:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
     devDependencies:
       '@types/node':
         specifier: ^20.10.0
@@ -278,10 +278,10 @@ importers:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
     devDependencies:
       '@types/node':
         specifier: ^20.10.0
@@ -294,10 +294,10 @@ importers:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
     devDependencies:
       '@types/node':
         specifier: ^20.10.0
@@ -310,19 +310,19 @@ importers:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
 
   packages/hubspot:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
 
   packages/kanban:
     dependencies:
@@ -331,7 +331,7 @@ importers:
         version: 0.26.2(apache-arrow@18.1.0)
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       '@xenova/transformers':
         specifier: ^2.17.2
         version: 2.17.2
@@ -342,8 +342,8 @@ importers:
         specifier: ^4.21.0
         version: 4.22.1
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
     devDependencies:
       '@types/cors':
         specifier: ^2.8.0
@@ -365,34 +365,34 @@ importers:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
 
   packages/leaf:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       mysql2:
         specifier: 3.27.0
         version: 3.27.0(@types/node@20.19.43)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
 
   packages/mcp-proxy:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       '@xenova/transformers':
         specifier: ^2.17.2
         version: 2.17.2
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
 
   packages/meet-transcriptions:
     dependencies:
@@ -401,13 +401,13 @@ importers:
         version: 0.26.2(apache-arrow@18.1.0)
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       '@xenova/transformers':
         specifier: ^2.17.2
         version: 2.17.2
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
     devDependencies:
       '@types/node':
         specifier: ^20.10.0
@@ -463,19 +463,19 @@ importers:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
 
   packages/mgc:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
 
   packages/mysql:
     dependencies:
@@ -484,31 +484,31 @@ importers:
         version: 3.1163.0
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       mysql2:
         specifier: 3.27.0
         version: 3.27.0(@types/node@20.19.43)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
 
   packages/npm-registry:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
 
   packages/play-console:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
 
   packages/postgresql:
     dependencies:
@@ -517,7 +517,7 @@ importers:
         version: 3.1163.0
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       aws-ssl-profiles:
         specifier: ^1.1.2
         version: 1.1.2
@@ -525,8 +525,8 @@ importers:
         specifier: ^8.17.2
         version: 8.17.2
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
     devDependencies:
       '@types/pg':
         specifier: ^8.16.0
@@ -536,19 +536,19 @@ importers:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
 
   packages/runtime-lens:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
     devDependencies:
       '@types/vscode':
         specifier: ^1.85.0
@@ -561,10 +561,10 @@ importers:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
 
   packages/slack-advanced:
     dependencies:
@@ -573,7 +573,7 @@ importers:
         version: 2.43.0
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       remark-gfm:
         specifier: ^4.0.0
         version: 4.0.1
@@ -587,20 +587,20 @@ importers:
         specifier: ^11.0.5
         version: 11.0.5
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
 
   packages/tempmail:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       mailparser:
         specifier: ^3.7.0
         version: 3.9.3
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
     devDependencies:
       '@types/mailparser':
         specifier: ^3.4.4
@@ -610,7 +610,7 @@ importers:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ~1.32.1
-        version: 1.32.1(zod@3.25.76)
+        version: 1.32.1(zod@4.6.7)
       baileys:
         specifier: ^7.0.0-rc.9
         version: 7.0.0-rc13(sharp@0.32.6)
@@ -627,8 +627,8 @@ importers:
         specifier: ^0.12.0
         version: 0.12.0
       zod:
-        specifier: ^3.22.4
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
     devDependencies:
       '@types/better-sqlite3':
         specifier: ^7.6.13
@@ -1390,7 +1390,6 @@ packages:
   '@lancedb/lancedb@0.26.2':
     resolution: {integrity: sha512-umk4WMCTwJntLquwvUbpqE+TXREolcQVL9MHcxr8EhRjsha88+ATJ4QuS/hpyiE1CG3R/XcgrMgJAGkziPC/gA==}
     engines: {node: '>= 18'}
-    cpu: [x64, arm64]
     os: [darwin, linux, win32]
     peerDependencies:
       apache-arrow: '>=15.0.0 <=18.1.0'
