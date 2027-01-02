@@ -17,10 +17,11 @@ export class EmbeddingEngine {
 
   async init(): Promise<void> {
     try {
-      const { pipeline } = await import("@xenova/transformers");
+      const { pipeline } = await import("@huggingface/transformers");
       this.pipeline = (await pipeline(
         "feature-extraction",
-        this.modelName
+        this.modelName,
+        { dtype: "q8" }
       )) as unknown as Pipeline;
       this.ready = true;
       console.error(`[embeddings] Engine ready (model: ${this.modelName})`);

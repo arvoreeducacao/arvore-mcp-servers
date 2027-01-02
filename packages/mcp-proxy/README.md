@@ -158,7 +158,7 @@ To force re-authorization, delete the corresponding file in the store dir (named
 | `connector.ts` | Connects to N upstreams via stdio or HTTP, ingests tools |
 | `registry.ts` | Stores tool metadata with pre-computed embeddings |
 | `search.ts` | Hybrid search: lexical (BM25) + semantic (cosine similarity) |
-| `embeddings.ts` | Local embeddings via `@xenova/transformers` |
+| `embeddings.ts` | Local embeddings via `@huggingface/transformers` |
 | `output-shaper.ts` | Strips fields, truncates text, assigns short refs |
 | `pagination.ts` | Cursor-based pagination with TTL |
 | `logger.ts` | Audit log with timing and output size |
