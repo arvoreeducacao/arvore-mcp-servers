@@ -13,7 +13,9 @@ vi.mock("mysql2/promise", () => ({
 
 const getAuthToken = vi.fn();
 vi.mock("@aws-sdk/rds-signer", () => ({
-  Signer: vi.fn().mockImplementation(() => ({ getAuthToken })),
+  Signer: vi.fn().mockImplementation(function () {
+    return { getAuthToken };
+  }),
 }));
 
 describe("MySQLConnection", () => {
