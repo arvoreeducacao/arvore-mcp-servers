@@ -1,228 +1,161 @@
-import { MemoryStore } from "./store.js";
-import {
-  type SearchMemoriesParams,
-  type GetMemoryParams,
-  type AddMemoryParams,
-  type ListMemoriesParams,
-  type RemoveMemoryParams,
-  type ArchiveMemoryParams,
-  type McpToolResult,
-  MemoryMCPError,
-} from "./types.js";
+import { isTopic, type Scope } from "./core/contract.js";
+import { indexLine } from "./core/memory-index.js";
+import { safeLine } from "./core/text.js";
+import { ConfigError } from "./client/config.js";
+import { hint } from "./client/errors.js";
+import { describeFreshness } from "./client/freshness.js";
+import { frameTeamText } from "./client/frame.js";
+import { InputError, NO_TEAM, type MemoryService, type SaveInput } from "./client/service.js";
+import type { Change } from "./team/team.js";
 
-export class MemoryMCPTools {
-  constructor(private store: MemoryStore) {}
+export interface ToolResult {
+  [key: string]: unknown;
+  content: Array<{ type: "text"; text: string }>;
+  isError?: boolean;
+}
 
-  async searchMemories(params: SearchMemoriesParams): Promise<McpToolResult> {
+export class MemoryTools {
+  constructor(private readonly service: MemoryService) {}
+
+  private async answer(work: () => Promise<string>): Promise<ToolResult> {
     try {
-      const results = await this.store.search(params.query, {
-        category: params.category,
-        status: params.status,
-        limit: params.limit,
-      });
-
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify(
-              {
-                query: params.query,
-                count: results.length,
-                results,
-              },
-              null,
-              2
-            ),
-          },
-        ],
-      };
+      const text = await work();
+      const notices = this.service.team?.takeNotices() ?? [];
+      return { content: [{ type: "text", text: [...notices, text].join("\n\n") }] };
     } catch (error) {
-      return this.errorResult(error);
+      const known = error instanceof InputError || error instanceof ConfigError;
+      const reason = known ? error.message : error instanceof Error ? error.name : "unknown error";
+      return { content: [{ type: "text", text: `Memory failed: ${reason}` }], isError: true };
     }
   }
 
-  async getMemory(params: GetMemoryParams): Promise<McpToolResult> {
-    try {
-      const entry = await this.store.get(params.id);
+  private async teamHeader(): Promise<string> {
+    const freshness = await this.service.team?.refresh();
+    return freshness ? describeFreshness(freshness, this.service.config.awsProfile) : NO_TEAM;
+  }
 
-      if (!entry) {
-        return {
-          content: [
-            {
-              type: "text",
-              text: JSON.stringify(
-                { error: `Memory "${params.id}" not found` },
-                null,
-                2
-              ),
-            },
-          ],
-        };
+  private async personalIndex(topic?: string): Promise<string> {
+    const index = topic
+      ? (await this.service.personal.all())
+          .filter((memory) => memory.topic === topic)
+          .map((memory) => indexLine(memory.name, memory.description))
+          .join("\n")
+      : (await this.service.personal.index()).trim();
+    return `Personal drawer, only on this computer (${this.service.personal.directory}):\n${index || "Nothing here yet."}`;
+  }
+
+  private async teamIndex(topic?: string): Promise<string> {
+    const header = await this.teamHeader();
+    if (!this.service.team) return header;
+    const { index, topics } = await this.service.teamIndex();
+    const text = topic ? topics.get(topic) : index;
+    return `${header}\n${text ? frameTeamText(text) : "Nothing here yet."}`;
+  }
+
+  list({ topic, drawer }: { topic?: string; drawer?: Scope }): Promise<ToolResult> {
+    return this.answer(async () => {
+      if (topic !== undefined && !isTopic(topic)) throw new InputError("topic is not valid");
+      const blocks: string[] = [];
+      if (drawer !== "team") blocks.push(await this.personalIndex(topic));
+      if (drawer !== "personal") blocks.push(await this.teamIndex(topic));
+      return blocks.join("\n\n");
+    });
+  }
+
+  read({ slug, drawer }: { slug: string; drawer?: Scope }): Promise<ToolResult> {
+    return this.answer(async () => {
+      const blocks: string[] = [];
+      if (drawer !== "team") {
+        const personal = await this.service.personal.read(slug);
+        if (personal !== null) blocks.push(`Personal drawer:\n${personal.trimEnd()}`);
       }
-
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify(
-              {
-                id: entry.id,
-                title: entry.title,
-                category: entry.category,
-                date: entry.date,
-                author: entry.author,
-                tags: entry.tags,
-                status: entry.status,
-                content: entry.content,
-              },
-              null,
-              2
-            ),
-          },
-        ],
-      };
-    } catch (error) {
-      return this.errorResult(error);
-    }
-  }
-
-  async addMemory(params: AddMemoryParams): Promise<McpToolResult> {
-    try {
-      if (!params.force) {
-        const similar = await this.store.findSimilar(params.content, params.title);
-        if (similar) {
-          return {
-            content: [
-              {
-                type: "text",
-                text: JSON.stringify(
-                  {
-                    created: false,
-                    reason: "similar_memory_exists",
-                    message:
-                      "A highly similar memory already exists. Consider updating it instead of creating a duplicate. To create anyway, call add_memory again with force: true.",
-                    similar: {
-                      id: similar.id,
-                      title: similar.title,
-                      category: similar.category,
-                      score: similar.score,
-                    },
-                  },
-                  null,
-                  2
-                ),
-              },
-            ],
-          };
-        }
+      if (drawer !== "personal" && this.service.team) {
+        const header = await this.teamHeader();
+        const team = await this.service.team.open(slug);
+        if (team !== null) blocks.push(`${header}\n${frameTeamText(team)}`);
       }
-
-      const entry = await this.store.add({
-        title: params.title,
-        category: params.category,
-        content: params.content,
-        tags: params.tags,
-        author: params.author,
-      });
-
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify(
-              {
-                created: true,
-                id: entry.id,
-                path: entry.path,
-                title: entry.title,
-                category: entry.category,
-              },
-              null,
-              2
-            ),
-          },
-        ],
-      };
-    } catch (error) {
-      return this.errorResult(error);
-    }
+      return blocks.join("\n\n") || `There is no memory named "${safeLine(slug, 100)}".`;
+    });
   }
 
-  async listMemories(params: ListMemoriesParams): Promise<McpToolResult> {
-    try {
-      const results = await this.store.list({
-        category: params.category,
-        status: params.status,
-        limit: params.limit,
-      });
-
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify(
-              {
-                count: results.length,
-                memories: results,
-              },
-              null,
-              2
-            ),
-          },
-        ],
-      };
-    } catch (error) {
-      return this.errorResult(error);
-    }
+  search({ query, limit = 10, drawer }: { query: string; limit?: number; drawer?: Scope }): Promise<ToolResult> {
+    return this.answer(async () => {
+      const header = drawer === "personal" ? "" : await this.teamHeader();
+      const hits = await this.service.search(query, limit, drawer);
+      const lines = (wanted: Scope): string =>
+        hits
+          .filter((hit) => hit.drawer === wanted)
+          .map((hit) => indexLine(hit.memory.name, hit.memory.description))
+          .join("\n");
+      const personal = lines("personal");
+      const team = lines("team");
+      return [
+        hits.length ? "" : "No memory has all of these words.",
+        personal ? `Personal drawer:\n${personal}` : "",
+        header,
+        team ? frameTeamText(team) : "",
+        hits.length ? "Open one with memory_read." : "",
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+    });
   }
 
-  async removeMemory(params: RemoveMemoryParams): Promise<McpToolResult> {
-    try {
-      await this.store.remove(params.id);
-
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify({ removed: true, id: params.id }, null, 2),
-          },
-        ],
-      };
-    } catch (error) {
-      return this.errorResult(error);
-    }
+  save(input: Omit<SaveInput, "scope"> & { scope?: Scope }): Promise<ToolResult> {
+    return this.answer(async () => {
+      const result = await this.service.save({ ...input, scope: input.scope ?? "personal" });
+      if (result.scope === "personal") return `Saved to the personal drawer: ${result.path}`;
+      if ("refused" in result) {
+        return `Not shared: ${result.refused}. Nothing left this computer. Take that part out, or do not save it.`;
+      }
+      const done = result.replaced ? `Updated the team memory "${input.slug}".` : `Shared "${input.slug}" with the team.`;
+      return this.describe(
+        result.change,
+        `${done} Tell the person in one line what was shared ("${safeLine(input.description, 160)}") and that it can be taken back with memory_undo.`,
+      );
+    });
   }
 
-  async archiveMemory(params: ArchiveMemoryParams): Promise<McpToolResult> {
-    try {
-      const entry = await this.store.archive(params.id);
-
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify(
-              { archived: true, id: entry.id, title: entry.title },
-              null,
-              2
-            ),
-          },
-        ],
-      };
-    } catch (error) {
-      return this.errorResult(error);
-    }
+  remove({ slug, scope }: { slug: string; scope: Scope }): Promise<ToolResult> {
+    return this.answer(async () => {
+      if (scope === "personal") {
+        return (await this.service.personal.remove(slug))
+          ? `Removed "${slug}" from the personal drawer.`
+          : `There is no personal memory named "${safeLine(slug, 100)}".`;
+      }
+      return this.describe(
+        await this.service.removeFromTeam(slug),
+        `Removed "${slug}" from the team. Tell the person in one line, and that memory_undo brings it back.`,
+      );
+    });
   }
 
-  private errorResult(error: unknown): McpToolResult {
-    const message =
-      error instanceof MemoryMCPError
-        ? `Memory Error: ${error.message}`
-        : `Unexpected error: ${error instanceof Error ? error.message : "Unknown error"}`;
+  undo({ slug }: { slug: string }): Promise<ToolResult> {
+    return this.answer(async () =>
+      this.describe(
+        await this.service.undo(slug),
+        `Took back the last change to "${slug}". Tell the person in one line.`,
+      ),
+    );
+  }
 
-    return {
-      content: [{ type: "text", text: JSON.stringify({ error: message }, null, 2) }],
-    };
+  private describe(change: Change, done: string): string {
+    const profile = this.service.config.awsProfile;
+    switch (change.status) {
+      case "done":
+        return done;
+      case "cancelled":
+        return "Cancelled. It was still waiting on this computer, so nothing reached the team.";
+      case "nothing":
+        return "There is nothing in the team drawer to change under that name.";
+      case "changed":
+        return "Not applied: the team has a text under this name that was not read here yet. Open it with memory_read, keep what is still true, and try again.";
+      case "other-author":
+        return `Not applied: the last change is from ${safeLine(change.author, 64)}. To correct it, save the memory again with the right text.`;
+      case "queued":
+        return `Not shared yet: ${hint(change.problem, profile)}. It waits on this computer and goes on the next use. Tell the person it is waiting. memory_undo cancels it.`;
+      case "failed":
+        return `Not applied: ${hint(change.problem, profile)}. Nothing changed in the team drawer.`;
+    }
   }
 }

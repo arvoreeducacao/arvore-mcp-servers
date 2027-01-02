@@ -12,21 +12,14 @@ export default [
         ecmaVersion: 2022,
         sourceType: "module",
       },
-      globals: {
-        console: "readonly",
-        process: "readonly",
-        fetch: "readonly",
-        Buffer: "readonly",
-        __dirname: "readonly",
-        __filename: "readonly",
-        global: "readonly",
-      },
     },
     plugins: {
       "@typescript-eslint": tseslint,
     },
     rules: {
       ...tseslint.configs.recommended.rules,
+      "no-undef": "off",
+      "no-unused-vars": "off",
       "@typescript-eslint/no-unused-vars": [
         "error",
         { argsIgnorePattern: "^_" },

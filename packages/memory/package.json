@@ -1,9 +1,15 @@
 {
   "name": "@arvoretech/memory-mcp",
-  "version": "1.4.1",
-  "description": "MCP server for team memory — persistent knowledge base with semantic search for AI-assisted development",
+  "version": "3.0.0",
+  "description": "Plain Markdown memory for coding agents: a personal drawer and a drawer shared by a team, in a bucket or a folder",
   "main": "dist/index.js",
   "type": "module",
+  "files": [
+    "dist",
+    "!dist/testing",
+    "skill",
+    "README.md"
+  ],
   "publishConfig": {
     "access": "public"
   },
@@ -16,13 +22,14 @@
     "start": "node dist/index.js",
     "test": "vitest run",
     "test:cov": "vitest run --coverage",
-    "lint": "eslint src/**/*.ts",
-    "lint:fix": "eslint src/**/*.ts --fix"
+    "lint": "eslint \"src/**/*.ts\"",
+    "lint:fix": "eslint \"src/**/*.ts\" --fix"
   },
   "dependencies": {
-    "@lancedb/lancedb": "^0.26.2",
+    "@aws-sdk/client-s3": "^3.920.0",
+    "@aws-sdk/client-sts": "^3.920.0",
+    "@aws-sdk/credential-providers": "^3.920.0",
     "@modelcontextprotocol/sdk": "~1.32.1",
-    "@xenova/transformers": "^2.17.2",
     "zod": "^3.22.4"
   },
   "devDependencies": {
@@ -36,15 +43,17 @@
     "mcp",
     "model-context-protocol",
     "memory",
-    "team-memory",
+    "shared-memory",
     "knowledge-base",
+    "claude-code",
+    "codex",
     "arvore"
   ],
   "author": "Arvore",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/arvoreeducacao-oss/arvore-mcp-servers",
+    "url": "https://github.com/arvoreeducacao-oss/arvore-mcp-servers.git",
     "directory": "packages/memory"
   },
   "engines": {
